@@ -20,7 +20,7 @@ class AppearanceAPITests(unittest.TestCase):
         self.path = self.root / 'shared' / 'appearance.json'
         self.data = self.root / 'data'
         config = self.root / 'config.json'
-        config.write_text(json.dumps({'sources': []}))
+        config.write_text(json.dumps({'sources': []}), encoding="utf-8")
         self.server = make_server(PROJECT, data_dir=self.data, config_path=config, appearance_path=self.path)
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .01})
         self.thread.start()

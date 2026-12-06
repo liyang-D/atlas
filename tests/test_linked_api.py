@@ -70,10 +70,10 @@ class LinkedActivityAPITests(unittest.TestCase):
     def test_cli_record_history_and_undo_need_no_app(self):
         store, added, document = self.seed()
         path = self.root / 'activity.json'
-        path.write_text(json.dumps(document))
+        path.write_text(json.dumps(document), encoding="utf-8")
         env = {**os.environ, 'PYTHONPYCACHEPREFIX': str(self.root / 'cache')}
         def run(*args):
-            result = subprocess.run([os.sys.executable, str(PROJECT / 'cli.py'), '--data-dir', str(self.data), *args], capture_output=True, text=True, env=env, timeout=5)
+            result = subprocess.run([os.sys.executable, str(PROJECT / 'cli.py'), '--data-dir', str(self.data), *args], capture_output=True, text=True, env=env, timeout=5, encoding="utf-8")
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
             return json.loads(result.stdout)
         saved = run('record-activity', '--file', str(path), '--revision', added['revision'])

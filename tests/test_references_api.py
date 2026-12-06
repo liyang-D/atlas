@@ -15,7 +15,7 @@ PROJECT=Path(__file__).resolve().parents[1]
 class ReferenceAPITests(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory(prefix='atlas-refs-http-');self.addCleanup(temp.cleanup)
-        self.root=Path(temp.name);self.data=self.root/'data';config=self.root/'config.json';config.write_text('{"sources":[]}')
+        self.root=Path(temp.name);self.data=self.root/'data';config=self.root/'config.json';config.write_text('{"sources":[]}', encoding="utf-8")
         self.server=make_server(PROJECT,data_dir=self.data,config_path=config,appearance_path=self.root/'appearance.json')
         self.thread=threading.Thread(target=self.server.serve_forever,kwargs={'poll_interval':.01});self.thread.start();self.addCleanup(self.close)
         self.origin='http://127.0.0.1:'+str(self.server.server_port);self.token=self.request('GET','/api/session')[1]['token']

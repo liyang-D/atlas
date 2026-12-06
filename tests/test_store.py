@@ -40,6 +40,7 @@ class StoreTests(unittest.TestCase):
         return subprocess.run(
             [sys.executable, str(PROJECT / "cli.py"), "--data-dir", str(self.store.data_dir), *arguments],
             input=input, capture_output=True, text=True, timeout=15, env=environment,
+            encoding="utf-8",
         )
 
     def test_missing_read_returns_empty_without_creating_directories(self):
@@ -186,6 +187,7 @@ class StoreTests(unittest.TestCase):
         links = [
             {"label": "官方", "uri": "https://example.com/work?q=1", "relation": "reference"},
             {"label": "本地", "uri": "/nonexistent/旅行/复盘.md", "relation": "note"},
+            {"label": "Windows", "uri": "C:\\nonexistent\\阅读\\note.md", "relation": "note"},
             {"label": "文件URL", "uri": "file:///nonexistent/cooking.md", "relation": "note"},
         ]
         item = self.add(title="链接", links=links)["item"]
@@ -346,6 +348,27 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(1, len(self.store.list("collection")["items"]))
         for result in results:
             json.loads(result.stdout)
+
+    def test_cli_json_and_reflection_pipes_are_utf8_under_ansi_stdio(self):
+        environment = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}
+
+        def request(*args, content=None, code=0):
+            result = subprocess.run(
+                [sys.executable, str(PROJECT / "cli.py"), "--data-dir", str(self.store.data_dir), *args],
+                input=content.encode("utf-8") if content is not None else None,
+                capture_output=True, timeout=15, env=environment,
+            )
+            self.assertEqual(code, result.returncode, result.stderr.decode("utf-8", errors="replace"))
+            self.assertEqual(b"", result.stderr)
+            return json.loads(result.stdout.decode("utf-8"))
+
+        added = request("add", "--revision", self.revision(), content='{"title":"中文记录"}')
+        self.assertEqual("中文记录", added["item"]["title"])
+        missing = request("get", "--id", str(uuid.uuid4()), code=4)
+        self.assertIn("条目不存在", missing["error"])
+        reflection = request("review-get", "--anchor", "2026-12-01")
+        saved = request("review-save", "--anchor", "2026-12-01", "--revision", reflection["revision"], content="中文复盘\n第二行")
+        self.assertEqual("中文复盘\n第二行", saved["item"]["text"])
 
 
 if __name__ == "__main__":

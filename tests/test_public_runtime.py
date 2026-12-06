@@ -55,17 +55,17 @@ class ClockTests(unittest.TestCase):
     def test_timezone_and_new_default_are_explicit(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);self.assertEqual('UTC',load_config(root)['timezone'])
-            (root/'config.json').write_text('{"timezone":"Asia/Tokyo","sources":[]}')
+            (root/'config.json').write_text('{"timezone":"Asia/Tokyo","sources":[]}', encoding="utf-8")
             self.assertEqual('Asia/Tokyo',load_config(root)['timezone'])
-            (root/'config.json').write_text('{"timezone":"not/a/zone"}')
+            (root/'config.json').write_text('{"timezone":"not/a/zone"}', encoding="utf-8")
             with self.assertRaises(ValueError):load_config(root)
 
     def test_generic_activity_zero_and_unknown_are_not_a_private_five_minute_rule(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);exports=root/'exports';exports.mkdir()
-            config=root/'config.json';config.write_text(json.dumps({'sources':[{'id':'timer','root':str(exports),'enabled':True,'format':'json_export','adapter':'activity_export'}]}))
+            config=root/'config.json';config.write_text(json.dumps({'sources':[{'id':'timer','root':str(exports),'enabled':True,'format':'json_export','adapter':'activity_export'}]}), encoding="utf-8")
             payload={'schema':'atlas-activity-export/v1','activities':[{'id':'zero','title':'A moment','date':'2026-12-01','durationMinutes':0},{'id':'unknown','title':'Untimed','date':'2026-12-01','durationMinutes':None},{'id':'short','title':'Practice','date':'2026-12-01','durationMinutes':2}]}
-            file=exports/'activities.json';file.write_text(json.dumps(payload));before=file.read_bytes()
+            file=exports/'activities.json';file.write_text(json.dumps(payload), encoding="utf-8");before=file.read_bytes()
             items=journal_view(Store(root),Sources(root))['items']
             self.assertEqual(3,len(items));self.assertEqual({None,0,120000},{item['duration_ms'] for item in items});self.assertEqual(before,file.read_bytes());self.assertFalse((root/'data').exists())
 
@@ -81,7 +81,7 @@ class TLSDeadlineTests(unittest.TestCase):
                 connection.recv(1)  # Stand in for a peer that never begins TLS.
                 raise AssertionError('The held socket should time out.')
         with tempfile.TemporaryDirectory() as folder:
-            root=Path(folder);config=root/'config.json';config.write_text('{"sources":[]}')
+            root=Path(folder);config=root/'config.json';config.write_text('{"sources":[]}', encoding="utf-8")
             server=make_server(PROJECT,data_dir=root/'data',config_path=config,tls_context=HeldHandshake(),scheme='https')
             thread=threading.Thread(target=server.serve_forever,kwargs={'poll_interval':.01},daemon=True);thread.start()
             peer=socket.create_connection(('127.0.0.1',server.server_port),timeout=2)
@@ -96,7 +96,7 @@ class TLSDeadlineTests(unittest.TestCase):
 
 class RuntimeHTTPTests(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name);self.config=self.root/'config.json';self.config.write_text('{"timezone":"Asia/Tokyo","sources":[]}')
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup);self.root=Path(self.temp.name);self.config=self.root/'config.json';self.config.write_text('{"timezone":"Asia/Tokyo","sources":[]}', encoding="utf-8")
         self.now=[0];self.clock=ActivityClock(600,clock=lambda:self.now[0])
         self.server=make_server(PROJECT,data_dir=self.root/'data',config_path=self.config,lan=True,allowed_hosts={'atlas.test'},pairing_key='a-test-only-pairing-code',activity_clock=self.clock)
         self.server.RequestHandlerClass.remote_client=lambda self:True

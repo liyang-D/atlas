@@ -34,6 +34,7 @@ class TagFilterTests(unittest.TestCase):
              '--config', str(self.root / 'config.json'), *args],
             capture_output=True, text=True, timeout=10,
             env={**os.environ, 'PYTHONPYCACHEPREFIX': str(self.root / 'cache')},
+            encoding="utf-8",
         )
         self.assertEqual(0, completed.returncode, completed.stdout + completed.stderr)
         return json.loads(completed.stdout)
@@ -45,12 +46,12 @@ class TagFilterTests(unittest.TestCase):
         sessions = [{'id': mode, 'activity': mode, 'scope': 'words',
                      'started_at': '2026-11-30T12:00:00Z', 'duration_ms': 400000,
                      'status': 'completed'} for mode in ('listen', 'review')]
-        self.export.write_text(json.dumps(activity_export(sessions)))
+        self.export.write_text(json.dumps(activity_export(sessions)), encoding="utf-8")
         (self.root / 'config.json').write_text(json.dumps({'sources': [{
             'id': 'memory', 'domain': 'memory', 'format': 'json_export', 'root': str(exports),
             'glob': '*.json', 'enabled': True, 'schema_version': 'atlas-activity-export/v1',
             'adapter': 'activity_export', 'minimum_minutes': 5.000001,
-        }]}))
+        }]}), encoding="utf-8")
         return Sources(self.root)
 
     def test_store_and_cli_require_all_exact_tags_not_either_one(self):
@@ -78,12 +79,13 @@ class TagFilterTests(unittest.TestCase):
         for identifier, tags in [('both', ['历史', '神话']), ('history', ['历史']), ('myth', ['神话'])]:
             (notes / (identifier + '.md')).write_text(
                 '---\nschema: custom/v1\nid: ' + identifier + '\ntitle: ' + identifier +
-                '\ntags: ' + json.dumps(tags, ensure_ascii=False) + '\n---\n自由正文\n'
+                '\ntags: ' + json.dumps(tags, ensure_ascii=False) + '\n---\n自由正文\n',
+                encoding="utf-8",
             )
         (self.root / 'config.json').write_text(json.dumps({'sources': [{
             'id': 'notes', 'domain': 'reading', 'format': 'markdown', 'root': str(notes),
             'glob': '*.md', 'enabled': True, 'schema_version': 'custom/v1', 'adapter': 'structured_markdown',
-        }]}))
+        }]}), encoding="utf-8")
         sources = Sources(self.root)
         original = {path.name: path.read_bytes() for path in notes.iterdir()}
         self.assertEqual(['both'], [item['id'] for item in sources.scan({'tag': ['历史', '神话']})['records']])

@@ -8,7 +8,7 @@ import hashlib
 import json
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import tempfile
 from urllib.parse import urlsplit
@@ -152,7 +152,7 @@ def links_value(value):
         elif parsed.scheme == "file":
             if parsed.netloc not in {"", "localhost"} or not parsed.path.startswith("/"):
                 raise ValidationError("文件链接应为本地绝对路径。")
-        elif not Path(uri).is_absolute() and not re.match(r"^[A-Za-z]:[\\/]", uri):
+        elif not PurePosixPath(uri).is_absolute() and not Path(uri).is_absolute() and not re.match(r"^[A-Za-z]:[\\/]", uri):
             raise ValidationError("链接应为 http/https URL 或本地绝对路径。")
         result.append(cleaned)
     return result

@@ -18,7 +18,7 @@ const walk=n=>[n,...n.children.flatMap(walk)],clone=v=>structuredClone(v);
 const notesSource=fs.readFileSync(new URL('../static/notes.js',import.meta.url),'utf8'),refsSource=fs.readFileSync(new URL('../static/references.js',import.meta.url),'utf8');
 function runtime(language='en'){
  const catalogue={}; const i18n={language,locale:language==='en'?'en-GB':'zh-CN',get isEnglish(){return this.language==='en';},register(values){Object.assign(catalogue,values);},t(key,params={}){return String(language==='en'?catalogue[key]??key:key).replace(/\{(\w+)\}/g,(_m,k)=>String(params[k]??'{'+k+'}'));},error(value){return this.t(value);}};
- const document={createElement:tag=>new Element(tag,document),createElementNS:(_ns,tag)=>new Element(tag,document),createDocumentFragment:()=>new Element('#fragment',document),createTextNode:text=>{const n=new Element('#text',document);n.textContent=text;return n;},addEventListener(){},removeEventListener(){}};
+ const document={querySelector:selector=>selector==='meta[name="atlas-timezone"]'?{content:'Europe/London'}:null,createElement:tag=>new Element(tag,document),createElementNS:(_ns,tag)=>new Element(tag,document),createDocumentFragment:()=>new Element('#fragment',document),createTextNode:text=>{const n=new Element('#text',document);n.textContent=text;return n;},addEventListener(){},removeEventListener(){}};
  const window={AtlasI18n:i18n,confirm:()=>true};
  const context=vm.createContext({window,document,console,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,crypto:webcrypto,setTimeout(){return 1;},clearTimeout(){}});
  vm.runInContext(refsSource,context);vm.runInContext(notesSource,context);

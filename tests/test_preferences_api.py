@@ -21,7 +21,7 @@ class PreferencesAPITests(unittest.TestCase):
         self.project_preferences = PROJECT / "data" / "ui-preferences.json"
         self.original_preferences = self.project_preferences.read_bytes() if self.project_preferences.exists() else None
         config = self.root / "config.json"
-        config.write_text(json.dumps({"sources": []}))
+        config.write_text(json.dumps({"sources": []}), encoding="utf-8")
         self.server = make_server(PROJECT, data_dir=self.data, config_path=config)
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": .01})
         self.thread.start()
@@ -78,7 +78,7 @@ class PreferencesAPITests(unittest.TestCase):
         self.assertEqual(modified, path.stat().st_mtime_ns)
         self.assertEqual(["ui-preferences.json"], [entry.name for entry in self.data.iterdir()])
         self.assertEqual((200, {"sidebarWidth": 345, "collectionColumnWidth": 475, "language": "zh"}), self.request("PUT", value={"collectionColumnWidth": 475}, headers=self.auth()))
-        self.assertEqual({"sidebarWidth": 345, "collectionColumnWidth": 475, "language": "zh"}, json.loads(path.read_text()))
+        self.assertEqual({"sidebarWidth": 345, "collectionColumnWidth": 475, "language": "zh"}, json.loads(path.read_text(encoding="utf-8")))
 
     def test_host_origin_and_token_are_required(self):
         self.assertEqual(403, self.request("GET", headers={"Host": "evil.example"})[0])

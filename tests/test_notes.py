@@ -47,7 +47,7 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(changed["item"]["tags"], ["文学", "随笔"])
         backups = list((self.store.data_dir / "backups/notes").glob("*.json"))
         self.assertEqual(len(backups), 1)
-        self.assertEqual(json.loads(backups[0].read_text())["items"][0], item)
+        self.assertEqual(json.loads(backups[0].read_text(encoding="utf-8"))["items"][0], item)
         with self.assertRaises(Conflict):
             self.store.update(item["id"], {"title": "过时版本"}, first["revision"])
         with self.assertRaises(Conflict):
@@ -218,7 +218,7 @@ class NotesTests(unittest.TestCase):
                 self.store.list()
             self.assertEqual(self.store.path.read_bytes(), raw)
         target = self.root / "elsewhere"
-        target.write_text("private")
+        target.write_text("private", encoding="utf-8")
         self.store.path.unlink()
         try:
             self.store.path.symlink_to(target)
@@ -227,7 +227,7 @@ class NotesTests(unittest.TestCase):
             raise
         with self.assertRaises(ValidationError):
             self.store.list()
-        self.assertEqual(target.read_text(), "private")
+        self.assertEqual(target.read_text(encoding="utf-8"), "private")
 
     def test_uuid_collision_and_wrong_revision_do_not_replace(self):
         first = self.add()
@@ -255,7 +255,7 @@ class NotesTests(unittest.TestCase):
     def test_cli_notes_crud_import_export_and_error_codes(self):
         cli = Path(__file__).resolve().parents[1] / "cli.py"
         def call(*args, input=None):
-            result = subprocess.run([sys.executable, str(cli), "--data-dir", str(self.root / "cli"), *args], input=input, text=True, capture_output=True, timeout=5)
+            result = subprocess.run([sys.executable, str(cli), "--data-dir", str(self.root / "cli"), *args], input=input, text=True, capture_output=True, timeout=5, encoding="utf-8")
             return result.returncode, json.loads(result.stdout)
         code, empty = call("--entity", "note", "list")
         self.assertEqual(code, 0)
@@ -268,11 +268,11 @@ class NotesTests(unittest.TestCase):
         self.assertIn("**content**", call("note-export", "--id", identifier)[1]["markdown"])
         self.assertEqual(call("--entity", "note", "delete", "--id", identifier, "--revision", empty["revision"])[0], 3)
         md = self.root / "Kept original.md"
-        md.write_text("# Imported CLI\n\nraw")
+        md.write_text("# Imported CLI\n\nraw", encoding="utf-8")
         code, imported = call("notes-import", "--file", str(md), "--revision", added["revision"])
         self.assertEqual(code, 0)
         self.assertEqual(imported["imported"], 1)
-        self.assertEqual(md.read_text(), "# Imported CLI\n\nraw")
+        self.assertEqual(md.read_text(encoding="utf-8"), "# Imported CLI\n\nraw")
         self.assertEqual(call("--entity", "note", "list", "--include-sources")[0], 2)
         self.assertEqual(call("--entity", "note", "import-preview", "--file", str(md))[0], 2)
         code, deleted = call("--entity", "note", "delete", "--id", identifier, "--revision", imported["revision"])

@@ -25,7 +25,7 @@ class OrFilterTests(unittest.TestCase):
                 for path in self.root.rglob('*') if path.is_file()}
 
     def configure(self, sources):
-        (self.root / 'config.json').write_text(json.dumps({'sources': sources}))
+        (self.root / 'config.json').write_text(json.dumps({'sources': sources}), encoding="utf-8")
         return Sources(self.root)
 
     def test_selected_values_normalises_strings_lists_and_rejects_other_types(self):
@@ -85,14 +85,14 @@ class OrFilterTests(unittest.TestCase):
                      'started_at': '2026-11-30T12:00:00Z', 'date': '2026-11-30',
                      'duration_ms': duration, 'status': 'completed'}
                     for identifier, duration in [('short', 299999), ('exact', 300000), ('long', 300001)]]
-        (exports / 'activities.json').write_text(json.dumps(activity_export(sessions)))
+        (exports / 'activities.json').write_text(json.dumps(activity_export(sessions)), encoding="utf-8")
         sources = self.configure([{'id': 'memory', 'domain': 'memory', 'format': 'json_export',
                                   'root': str(exports), 'glob': '*.json', 'enabled': True,
                                   'schema_version': 'atlas-activity-export/v1', 'adapter': 'activity_export', 'minimum_minutes': 5.000001}])
         # Legacy reads must neither add a missing optional field nor rewrite the schema.
         document = json.loads(self.store.path.read_bytes())
         document['journal'][0].pop('durationMinutes')
-        self.store.path.write_text(json.dumps(document))
+        self.store.path.write_text(json.dumps(document), encoding="utf-8")
         original = self.files()
         query = {'domain': [' reading ', 'memory', 'reading'], 'tag': ['词汇', '随身听'],
                  'date_from': '2026-11-29', 'date_to': '2026-11-30'}
@@ -114,7 +114,7 @@ class OrFilterTests(unittest.TestCase):
                 identifier = domain + '-' + suffix
                 (notes / (suffix + '.md')).write_text(
                     '---\nschema: notes/v1\nid: ' + identifier + '\ntitle: ' + identifier +
-                    '\ntags: ' + json.dumps(tags, ensure_ascii=False) + '\n---\n自由正文\n')
+                    '\ntags: ' + json.dumps(tags, ensure_ascii=False) + '\n---\n自由正文\n', encoding="utf-8")
             configuration.append({'id': domain, 'domain': domain, 'format': 'markdown',
                                   'root': str(notes), 'glob': '*.md', 'enabled': True,
                                   'schema_version': 'notes/v1', 'adapter': 'structured_markdown'})

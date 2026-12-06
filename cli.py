@@ -84,6 +84,11 @@ def parser():
 
 
 def main(argv=None):
+    # JSON is a UTF-8 interface even when a Windows console or a pipe starts
+    # with an ANSI code page. Do not let the host locale change its wire format.
+    for stream in (sys.stdout, sys.stderr):
+        if callable(getattr(stream, 'reconfigure', None)):
+            stream.reconfigure(encoding='utf-8')
     try:
         args = parser().parse_args(argv)
         store = Store(Path(__file__).resolve().parent, data_dir=args.data_dir)
@@ -174,7 +179,7 @@ def main(argv=None):
                 if args.command == 'review-get':
                     result = reviews.get(args.period, args.anchor)
                 else:
-                    content = sys.stdin.read() if args.file == '-' else Path(args.file).read_text(encoding='utf-8')
+                    content = sys.stdin.buffer.read().decode('utf-8-sig') if args.file == '-' else Path(args.file).read_text(encoding='utf-8')
                     result = reviews.save(args.period, args.anchor, content, args.revision)
         elif args.command == 'sources' or (args.command in ('list', 'get') and args.include_sources):
             from core.sources import Sources

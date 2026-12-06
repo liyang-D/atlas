@@ -206,7 +206,7 @@ class ReviewCLIAndViewTests(IsolatedReviewFixture, unittest.TestCase):
         env['PYTHONPYCACHEPREFIX'] = str(self.root / 'pycache')
         process = subprocess.run([sys.executable, '-c', CLI_WITHOUT_SERVER, str(PROJECT / 'cli.py'),
                                   '--data-dir', str(self.data_dir), '--config', str(self.config), *args],
-                                 input=input, text=True, capture_output=True, cwd=self.root, env=env, timeout=8)
+                                 input=input, text=True, capture_output=True, cwd=self.root, env=env, timeout=8, encoding="utf-8")
         self.assertFalse(self.shadow.exists())
         self.assertEqual('', process.stderr, process.stderr)
         return process.returncode, json.loads(process.stdout)

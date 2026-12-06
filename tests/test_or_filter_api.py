@@ -54,7 +54,7 @@ class OrFilterAPITests(unittest.TestCase):
         store, collections, journals = self.seed()
         original = store.path.read_bytes()
         def listing(entity, *args):
-            result = subprocess.run([os.sys.executable, str(helpers.PROJECT / 'cli.py'), '--data-dir', str(self.data), '--config', str(self.config), '--entity', entity, 'list', *args], capture_output=True, text=True, timeout=5, env={**os.environ, 'PYTHONPYCACHEPREFIX': str(self.root / 'cache')})
+            result = subprocess.run([os.sys.executable, str(helpers.PROJECT / 'cli.py'), '--data-dir', str(self.data), '--config', str(self.config), '--entity', entity, 'list', *args], capture_output=True, text=True, timeout=5, env={**os.environ, 'PYTHONPYCACHEPREFIX': str(self.root / 'cache')}, encoding="utf-8")
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
             return {item['id'] for item in json.loads(result.stdout)['items']}
         self.assertEqual({collections['A播客'], collections['B书籍']}, listing('collection', '--status', 'wishlist', '--status', 'in_progress', '--kind', '播客', '--kind', '书籍', '--tag', '文学', '--tag', '古典文学'))

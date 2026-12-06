@@ -32,10 +32,10 @@ const fixture=[
 ];
 const fixtureTitleKeys={a:'zhongwenboke',b:'lishiyuedu',c:'kanwandedianying',d:'kecheng',e:'yifangxia',f:'lingyigeboke'};
 const journal={id:'j',title:'日记',date:'2026-11-29',text:'记录',domain:'日常',tags:[],links:[],sourceRefs:[]};
-let allowLeave=true,confirmations=0,failFavourite=false;
+let allowLeave=true,confirmations=0,failFavourite=false,fixtureTimezone='Europe/London';
 const response=(value,status=200)=>({ok:status<400,status,json:async()=>JSON.parse(JSON.stringify(value))});
 const context=vm.createContext({console,URLSearchParams,TextEncoder,Node:Element,HTMLInputElement:Element,setTimeout,clearTimeout,setInterval(){},
- document:{hidden:false,getElementById:get,createElement:tag=>new Element(tag),createDocumentFragment:()=>new Element('#fragment'),addEventListener(){}},
+ document:{hidden:false,getElementById:get,querySelector:selector=>selector==='meta[name="atlas-timezone"]'?{content:fixtureTimezone}:null,createElement:tag=>new Element(tag),createDocumentFragment:()=>new Element('#fragment'),addEventListener(){}},
  window:{SharedAppearance:{animate:node=>motions.push(node)},confirm(){confirmations++;return allowLeave;},addEventListener(){}},
  fetch:async(path,options={})=>{
   requests.push({path,options});
@@ -116,6 +116,7 @@ context.unit.data.collection.items=[
 context.unit.setCollectionView('list');assert.equal(get('collection-sort-controls').hidden,true);assert.equal(get('collection-list-scroll').classList.contains('is-list'),true);
 clickColumn('created_at');assert.equal(orderShown(),'late,early,unknown','addition sorting keeps the full timestamp');
 assert.equal(rows()[0].children[0].children.at(-1).textContent,'2026-07-02','addition dates use the London calendar day during BST');assert.equal(rows()[1].children[0].children.at(-1).textContent,'2026-07-02');assert.equal(rows()[2].children[0].children.at(-1).textContent,'—','invalid dates stay unknown');
+fixtureTimezone='UTC';context.unit.renderList();assert.equal(rows()[0].children[0].children.at(-1).textContent,'2026-07-01','the configured timezone controls addition dates, independently of the host timezone');assert.equal(orderShown(),'late,early,unknown','changing display timezone preserves timestamp sorting');fixtureTimezone='Europe/London';context.unit.renderList();
 clickColumn('created_at');assert.equal(orderShown(),'early,late,unknown','equal displayed dates still sort by their timestamps');
 context.unit.data.collection.items=originalItems;context.unit.renderList();
 const originalKeys=context.unit.data.collection.titleSortKeys;

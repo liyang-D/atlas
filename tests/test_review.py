@@ -91,7 +91,7 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(original, self.state())
 
     def config(self, entries):
-        (self.root / 'config.json').write_text(json.dumps({'timezone': 'Europe/London', 'sources': entries}))
+        (self.root / 'config.json').write_text(json.dumps({'timezone': 'Europe/London', 'sources': entries}), encoding="utf-8")
 
     def test_external_threshold_deduplication_and_label_dates_are_preserved(self):
         exports = self.root / 'exports'
@@ -107,7 +107,7 @@ class SummaryTests(unittest.TestCase):
                     session('included', 420000), session('outside', 600000, '2026-11-30'),
                     session('duplicate', 600000), session('duplicate', 700000)]
         path = exports / 'activities.json'
-        path.write_text(json.dumps(activity_export(sessions)))
+        path.write_text(json.dumps(activity_export(sessions)), encoding="utf-8")
         self.add(date='2026-11-29', text='手写活动', durationMinutes=90)
         original = self.state()
         result = review_summary(self.store, self.sources, 'week', '2026-11-29')
@@ -173,7 +173,7 @@ class SummaryTests(unittest.TestCase):
                         'title': identifier, 'tags': [], 'recorded_on': recorded, **extra}
             # JSON scalar/date strings are also valid YAML front matter.
             header = '\n'.join(key + ': ' + json.dumps(value) for key, value in metadata.items())
-            (notes / (identifier + '.md')).write_text('---\n' + header + '\n---\n正文')
+            (notes / (identifier + '.md')).write_text('---\n' + header + '\n---\n正文', encoding="utf-8")
         note('included', '2026-11-23')
         note('last', '2026-11-29')
         note('unknown', None, file_date='2026-11-24', experienced_on=['2026-11-24'])

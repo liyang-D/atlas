@@ -21,7 +21,7 @@ class ImportAPITests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.data = self.root / 'data'
         self.config = self.root / 'config.json'
-        self.config.write_text('{"sources":[]}')
+        self.config.write_text('{"sources":[]}', encoding="utf-8")
         self.server = make_server(PROJECT, data_dir=self.data, config_path=self.config)
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .01}, daemon=True)
         self.thread.start()
@@ -94,11 +94,11 @@ class ImportAPITests(unittest.TestCase):
 
     def test_cli_uses_document_entity_and_explicit_entity_checks(self):
         path = self.root / 'batch.json'
-        path.write_text(json.dumps(self.document()))
+        path.write_text(json.dumps(self.document()), encoding="utf-8")
         env = {**os.environ, 'PYTHONPYCACHEPREFIX': str(self.root / 'cache')}
         base = [os.sys.executable, str(PROJECT / 'cli.py'), '--data-dir', str(self.root / 'cli-data')]
         def run(*args):
-            result = subprocess.run([*base, *args], capture_output=True, text=True, env=env, timeout=5)
+            result = subprocess.run([*base, *args], capture_output=True, text=True, env=env, timeout=5, encoding="utf-8")
             return result.returncode, json.loads(result.stdout)
         code, preview = run('import-preview', '--file', str(path))
         self.assertEqual(0, code)

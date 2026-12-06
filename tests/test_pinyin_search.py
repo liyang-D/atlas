@@ -96,7 +96,7 @@ class PinyinSearchTests(unittest.TestCase):
         item = self.add(title="红楼梦", tags=["电影"])
         before = self.files()
         result = subprocess.run([sys.executable, str(PROJECT / "cli.py"), "--data-dir", str(self.store.data_dir), "--config", str(self.config), "--entity", "collection", "list", "--query", "hlm"],
-                                capture_output=True, text=True, timeout=15, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                                capture_output=True, text=True, timeout=15, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual([item["id"]], [record["id"] for record in json.loads(result.stdout)["items"]])
         self.assertEqual(before, self.files())

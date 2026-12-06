@@ -34,11 +34,11 @@ class PreferencesTests(unittest.TestCase):
 
     def test_partial_saves_preserve_other_field_and_upgrade_legacy(self):
         self.data.mkdir()
-        self.preferences.path.write_text('{"sidebarWidth": 325}')
+        self.preferences.path.write_text('{"sidebarWidth": 325}', encoding="utf-8")
         self.assertEqual({"sidebarWidth": 325, "collectionColumnWidth": 420, "language": "zh"}, self.preferences.save({"collectionColumnWidth": 420}))
         self.assertEqual({"sidebarWidth": 380, "collectionColumnWidth": 420, "language": "zh"}, self.preferences.save({"sidebarWidth": 380}))
         self.assertEqual({"sidebarWidth": 380, "collectionColumnWidth": 220, "language": "zh"}, self.preferences.save({"collectionColumnWidth": 220}))
-        self.assertEqual({"sidebarWidth": 380, "collectionColumnWidth": 220, "language": "zh"}, json.loads(self.preferences.path.read_text()))
+        self.assertEqual({"sidebarWidth": 380, "collectionColumnWidth": 220, "language": "zh"}, json.loads(self.preferences.path.read_text(encoding="utf-8")))
 
     def test_both_widths_accept_boundaries(self):
         for value in ({"sidebarWidth": 220, "collectionColumnWidth": 220},
@@ -52,7 +52,7 @@ class PreferencesTests(unittest.TestCase):
         originals = {name: (name + " original").encode() for name in ("atlas.json", "reviews.json", "notes.json")}
         for name, raw in originals.items():
             (self.data / name).write_bytes(raw)
-        self.preferences.path.write_text('{"sidebarWidth": 325,"collectionColumnWidth": 420}')
+        self.preferences.path.write_text('{"sidebarWidth": 325,"collectionColumnWidth": 420}', encoding="utf-8")
         expected = {"sidebarWidth": 325, "collectionColumnWidth": 420, "notesView": "list", "language": "zh"}
         self.assertEqual(expected, self.preferences.save({"notesView": "list"}))
         self.assertEqual(expected, Preferences(self.root, self.data).get())
@@ -81,7 +81,7 @@ class PreferencesTests(unittest.TestCase):
         expected = {"sidebarWidth": 440, "collectionColumnWidth": 260, "language": "zh"}
         self.assertEqual(expected, self.preferences.save({"sidebarWidth": 440}))
         self.assertEqual(expected, Preferences(self.root, self.data).get())
-        self.assertEqual(expected, json.loads(self.preferences.path.read_text()))
+        self.assertEqual(expected, json.loads(self.preferences.path.read_text(encoding="utf-8")))
         for name, raw in originals.items():
             self.assertEqual(raw, (self.data / name).read_bytes())
         self.assertFalse((self.root / "data").exists())

@@ -186,11 +186,11 @@ class HTTPTests(unittest.TestCase):
             {'id': mode, 'activity': mode, 'duration_ms': 400000,
              'started_at': '2026-11-30T10:00:00Z', 'status': 'paused'}
             for mode in ('listen', 'review')
-        ])))
+        ])), encoding="utf-8")
         self.config.write_text(json.dumps({'sources': [{
             'id': 'memory', 'domain': 'memory', 'format': 'json_export', 'root': str(exports),
             'glob': '*.json', 'enabled': True, 'schema_version': 'atlas-activity-export/v1', 'adapter': 'activity_export', 'minimum_minutes': 5.000001,
-        }]}))
+        }]}), encoding="utf-8")
         both = ['词汇', '随身听']
         for entity, items in (
             ('collection', [{'title': '两个标签', 'tags': both}, {'title': '仅词汇', 'tags': ['词汇']}]),

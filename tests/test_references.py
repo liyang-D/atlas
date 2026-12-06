@@ -19,7 +19,7 @@ PROJECT=Path(__file__).resolve().parents[1]
 class ReferencesTests(unittest.TestCase):
     def setUp(self):
         temp=tempfile.TemporaryDirectory(prefix='atlas-refs-test-');self.addCleanup(temp.cleanup)
-        self.root=Path(temp.name);self.data=self.root/'data';self.config=self.root/'config.json';self.config.write_text('{"sources":[]}')
+        self.root=Path(temp.name);self.data=self.root/'data';self.config=self.root/'config.json';self.config.write_text('{"sources":[]}', encoding="utf-8")
         self.store=Store(PROJECT,data_dir=self.data);self.notes=NotesStore(PROJECT,data_dir=self.data)
         self.refs=ReferencesStore(PROJECT,data_dir=self.data,config_path=self.config)
     def journal(self,title='开发记录',duration=60):
@@ -44,7 +44,7 @@ class ReferencesTests(unittest.TestCase):
             self.assertEqual({n1['id'],n2['id']},{x['noteId'] for x in self.refs.list(journal_id=j1['id'])['items']})
             self.assertEqual({j1['id'],j2['id']},{x['journalId'] for x in self.refs.list(note_id=n1['id'])['items']})
         self.assertEqual(before,self.protected());self.assertEqual(stats,review_summary(self.store,Sources(self.root),'day','2026-12-03'))
-        raw=json.loads(self.refs.path.read_text());self.assertEqual({'schema','items'},set(raw))
+        raw=json.loads(self.refs.path.read_text(encoding="utf-8"));self.assertEqual({'schema','items'},set(raw))
         self.assertTrue(all(set(x)=={'journalId','noteId','created_at'} for x in raw['items']))
         self.store.update('journal',j1['id'],{'title':'更名'},self.store.snapshot()['revision'])
         rev=self.revision();self.assertEqual('更名',self.refs.list(journal_id=j1['id'])['items'][0]['journal']['title']);self.assertEqual(rev,self.revision())
@@ -87,9 +87,9 @@ class ReferencesTests(unittest.TestCase):
         self.refs.unlink(j['id'],n['id'],self.revision());self.assertEqual([],self.refs.list()['items']);self.assertEqual(before,self.protected())
     def test_external_readonly_activity_stable_id_and_five_minute_gate(self):
         exports=self.root/'exports';exports.mkdir()
-        self.config.write_text(json.dumps({'sources':[{'id':'custom-memory','domain':'memory','format':'json_export','root':str(exports),'glob':'*.json','enabled':True,'adapter':'activity_export','minimum_minutes':5.000001,'schema_version':'atlas-activity-export/v1'}]}))
+        self.config.write_text(json.dumps({'sources':[{'id':'custom-memory','domain':'memory','format':'json_export','root':str(exports),'glob':'*.json','enabled':True,'adapter':'activity_export','minimum_minutes':5.000001,'schema_version':'atlas-activity-export/v1'}]}), encoding="utf-8")
         session=lambda id,ms:{'id':id,'activity':'review','started_at':'2026-12-03T10:00:00Z','date':'2026-12-03','duration_ms':ms,'status':'paused'}
-        path=exports/'activities.json';path.write_text(json.dumps(activity_export([session('short',300000),session('valid',300001)])))
+        path=exports/'activities.json';path.write_text(json.dumps(activity_export([session('short',300000),session('valid',300001)])), encoding="utf-8")
         n=self.note();before=path.read_bytes();protected=self.protected()
         with self.assertRaises(NotFound):self.refs.link('custom-memory:short',n['id'],self.revision())
         edge=self.refs.link('custom-memory:valid',n['id'],self.revision())['item'];self.assertTrue(edge['journal']['readonly']);self.assertFalse(edge['journal']['missing'])
@@ -109,7 +109,7 @@ class ReferencesTests(unittest.TestCase):
         with mock.patch('core.references.os.replace',side_effect=OSError('injected')):
             with self.assertRaises(OSError):self.refs.unlink(j['id'],n['id'],linked['revision'])
         self.assertEqual(raw,self.refs.path.read_bytes());self.assertFalse(list(self.data.glob('.references-*.tmp')))
-        broken=json.loads(raw);broken['items'].append(broken['items'][0]);self.refs.path.write_text(json.dumps(broken));bad=self.refs.path.read_bytes()
+        broken=json.loads(raw);broken['items'].append(broken['items'][0]);self.refs.path.write_text(json.dumps(broken), encoding="utf-8");bad=self.refs.path.read_bytes()
         with self.assertRaises(ValidationError):self.refs.list()
         self.assertEqual(bad,self.refs.path.read_bytes())
         self.refs.path.unlink()
@@ -141,7 +141,7 @@ class ReferencesTests(unittest.TestCase):
     def test_cli_contract_and_main_file_byte_guards(self):
         j,n=self.journal(),self.note();before=self.protected()
         def call(*args):
-            r=subprocess.run([sys.executable,str(PROJECT/'cli.py'),'--data-dir',str(self.data),'--config',str(self.config),*args],capture_output=True,text=True,timeout=10)
+            r=subprocess.run([sys.executable,str(PROJECT/'cli.py'),'--data-dir',str(self.data),'--config',str(self.config),*args],capture_output=True,text=True,timeout=10, encoding="utf-8")
             self.assertEqual(0,r.returncode,r.stderr+r.stdout);return json.loads(r.stdout)
         first=call('references','--note-id',n['id']);linked=call('link-note','--journal-id',j['id'],'--note-id',n['id'],'--revision',first['revision'])
         self.assertEqual(j['id'],call('references','--note-id',n['id'])['items'][0]['journalId'])
