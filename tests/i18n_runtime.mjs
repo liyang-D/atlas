@@ -19,11 +19,19 @@ test('a preference save failure keeps the page, current language and drafts inta
 
 
 test('all public static labels and accessibility attributes translate before feature modules register',()=>{
- const h=fixture('en'),html=fs.readFileSync(new URL('../templates/index.html',import.meta.url),'utf8');
+ const h=fixture('en'),source=fs.readFileSync(new URL('../templates/index.html',import.meta.url),'utf8'),lf=source.replace(/\r\n?/g,'\n');
  const decode=value=>value.replaceAll('&quot;','"').replaceAll('&#x27;',"'").replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>');
- const keys=[...new Set([...html.matchAll(/data-i18n(?:-(?:title|aria-label|placeholder))?="([^"]*)"/g)].map(match=>decode(match[1])))];
- const missing=keys.filter(key=>/[\u3400-\u9fff]/.test(key)&&h.i18n.t(key)===key);
- assert.deepEqual(missing,[],'public static strings need translations in the initial shell catalog');
+ let baseline;
+ for(const [lineEndings,html] of [['LF',lf],['CRLF',lf.replaceAll('\n','\r\n')]]){
+  // HTML input preprocessing normalises CRLF and bare CR before parsing attributes.
+  const parsed=html.replace(/\r\n?/g,'\n');
+  const keys=[...new Set([...parsed.matchAll(/data-i18n(?:-(?:title|aria-label|placeholder))?="([^"]*)"/g)].map(match=>decode(match[1])))];
+  const missing=keys.filter(key=>/[\u3400-\u9fff]/.test(key)&&h.i18n.t(key)===key);
+  assert.deepEqual(missing,[],`${lineEndings}: public static strings need translations in the initial shell catalog`);
+  assert.ok(keys.some(key=>key.includes('\n')),'the real multiline placeholder is covered');
+  if(baseline)assert.deepEqual(keys,baseline,'LF and CRLF HTML produce identical translation keys');
+  baseline=keys;
+ }
  assert.equal(h.i18n.t('完成日历'),'Completion calendar');
  assert.equal(h.i18n.t('每日完成项目数量日历，点击每日格子查看当天，点击空白返回本周'),'Daily completed items. Select a day; select a gap to return to the week.');
  assert.equal(h.user.textContent,'日记','literal user content remains untouched');
