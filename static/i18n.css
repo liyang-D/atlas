@@ -1,0 +1,36 @@
+/* Language controls stay local to Atlas; user text and shared font preferences are unchanged. */
+.app-header { gap:clamp(18px,4vw,58px); }
+.app-header>.language-switch { margin-left:auto; flex:none; }
+.app-header>.appearance-settings { margin-left:-16px; }
+.language-switch { display:inline-grid; place-items:center; min-width:34px; height:34px; padding:5px 7px; border:0; border-radius:5px; background:transparent; color:var(--muted); font-size:calc(12px * var(--app-ui-scale,1)); line-height:1; }
+.language-switch:enabled:hover { background:var(--app-control-hover,var(--hover)); color:var(--accent); }
+.language-switch:enabled:active { background:var(--app-control-press,var(--selected)); }
+.language-status { position:absolute; top:calc(87px + var(--app-safe-top,0px)); right:24px; max-width:min(430px,calc(100vw - 36px)); z-index:30; padding:10px 14px; border:1px solid var(--line); border-radius:5px; background:var(--field); color:var(--error); font-size:calc(12px * var(--app-ui-scale,1)); line-height:1.6; box-shadow:0 3px 12px #0000000a; }
+html[lang="en"] .tabs { gap:clamp(12px,2vw,28px); }
+html[lang="en"] .tab { white-space:nowrap; }
+html[lang="en"] .filters { grid-template-columns:64px minmax(0,1fr); }
+html[lang="en"] .filter-rule { white-space:nowrap; }
+html[lang="en"] .review-period-controls { min-width:0; }
+html[lang="en"] .review-period-tabs { flex-wrap:wrap; }
+html[lang="en"] .collection-column-sort { overflow-wrap:normal; }
+html[lang="en"] .notes-sort { max-width:150px; }
+html[lang="en"] .review-stat-label { overflow-wrap:normal; }
+html[lang="en"] .reference-heading h3 { overflow-wrap:normal; }
+html[lang="en"] .form-field label { line-height:1.5; }
+@media(max-width:980px) and (min-width:761px) { html[lang="en"] .app-header { gap:18px; padding-left:22px; padding-right:22px; } html[lang="en"] .tabs { gap:14px; } }
+@media(max-width:760px) {
+ .app-header>.language-switch { margin-left:auto; width:40px; height:40px; min-width:40px; }
+ .app-header>.appearance-settings { margin-left:-10px; }
+ .language-status { top:calc(64px + var(--app-safe-top,0px)); right:18px; }
+ html[lang="en"] .tabs { gap:0; }
+ html[lang="en"] .tab { font-size:calc(11px * var(--app-ui-scale,1)); padding-left:1px; padding-right:1px; }
+ html[lang="en"] .filters { grid-template-columns:64px minmax(0,1fr); }
+ html[lang="en"] .review-date-controls { gap:5px; }
+ html[lang="en"] .notes-tag-picker { max-width:150px; }
+ html[lang="en"] .notes-sort { max-width:130px; }
+ html[lang="en"] .progress-fields { column-gap:10px; }
+ #collection-sort-controls { flex:1 1 140px; min-width:0; }
+ #collection-sort { flex:1; min-width:0; width:0; }
+ #collection-refresh { font-size:0; min-width:36px; width:36px; padding:5px; flex:none; }
+ #collection-refresh::before { content:"↻"; font-size:20px; line-height:1; }
+}

@@ -1,0 +1,8 @@
+.collection-view-board > .collection-column { position:relative; flex-basis:var(--collection-column-width,260px); }
+.collection-view-grid { grid-template-columns:repeat(auto-fill,minmax(0,var(--collection-column-width,260px))); justify-content:start; }
+.collection-column-resizer { position:absolute; top:5px; bottom:5px; right:0; width:8px; z-index:12; cursor:col-resize; touch-action:none; user-select:none; outline:0; }
+.collection-column-resizer::after { content:""; position:absolute; top:0; bottom:0; right:2px; width:2px; border-radius:1px; background:transparent; }
+.collection-column-resizer:focus-visible::after,.collection-column-resizer.is-dragging::after { background:var(--accent); }
+@media(hover:hover) and (pointer:fine) { .collection-column-resizer:not([aria-disabled="true"]):hover::after { background:var(--accent); } }
+.collection-column-resizer:focus-visible { outline:1px solid var(--accent); outline-offset:-1px; }
+body.collection-columns-resizing,body.collection-columns-resizing * { cursor:col-resize!important; user-select:none!important; -webkit-user-select:none!important; }

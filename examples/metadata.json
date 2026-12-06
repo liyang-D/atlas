@@ -1,0 +1,21 @@
+{
+  "schema": "atlas-demo-metadata/v1",
+  "fictional_activity_records": true,
+  "works": [
+    {
+      "title": "Orientalism",
+      "chinese_title": "东方学",
+      "author": "Edward W. Said",
+      "edition": "Penguin Modern Classics paperback",
+      "isbn": "9780141187426",
+      "pages": 432,
+      "source": "https://www.penguin.co.uk/books/57454/orientalism-by-edward-w-said/9780141187426"
+    },
+    {
+      "title": "petal",
+      "artist": "Ariana Grande",
+      "source": "https://shopuk.arianagrande.com/collections/petal/products/petal-digital-album"
+    }
+  ],
+  "notes": "Titles, creator names and the specified book edition are factual. Dates, durations, reading progress, notes and personal responses are invented for demonstration. Album listening time is an example activity duration, not the album runtime. No book text, lyrics, covers or audio are distributed."
+}

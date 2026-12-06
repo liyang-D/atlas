@@ -1,0 +1,71 @@
+:root {
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
+  --app-ui-scale: 1;
+  --app-reading-scale: 1;
+  --app-reading-font-family: inherit;
+  --app-control-ink: var(--ink, #302f2b);
+  --app-control-surface: var(--paper, #f7f5ee);
+  --app-control-field: var(--field, #faf9f4);
+  --app-control-line: var(--line, #deded2);
+  --app-control-accent: var(--accent, #7e3d37);
+  --app-control-hover: color-mix(in srgb, var(--app-control-ink) 5%, transparent);
+  --app-control-press: color-mix(in srgb, var(--app-control-ink) 11%, transparent);
+  --app-focus-ring: 2px solid var(--app-control-accent);
+  --app-space-unit: 4px;
+  --app-row-padding-scale: 1;
+  --app-control-radius: 4px;
+}
+:root[data-app-density="compact"] { --app-space-unit: 3px; --app-row-padding-scale: .85; }
+:root[data-app-reading-font="system"] { --app-reading-font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif; }
+:root[data-app-reading-font="serif"] { --app-reading-font-family: "Iowan Old Style", "Songti SC", "STSong", Georgia, serif; }
+
+/* Remove the browser's automatic outer ring, including on focus restored after
+   fullscreen. Zero specificity preserves each app's authored focus-visible
+   states, selection colours, caret and interaction shadows. */
+:where(:focus) { outline: none; }
+
+.shared-appearance-trigger { cursor: default; border-radius: var(--app-control-radius); }
+.shared-appearance-dialog {
+  box-sizing: border-box; width: min(400px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto; margin: auto; padding: 22px 24px; border: 1px solid var(--app-control-line); border-radius: 12px;
+  background: var(--app-control-surface); color: var(--app-control-ink); box-shadow: 0 18px 56px #0002;
+  font: calc(14px * var(--app-ui-scale))/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+.shared-appearance-dialog::backdrop { background: #0004; }
+.shared-appearance-dialog[open] { display: block; }
+.shared-appearance-header { display: flex; align-items: center; gap: 20px; justify-content: space-between; margin: 0 0 22px; }
+.shared-appearance-header h2 { margin: 0; font-family: inherit; font-size: calc(18px * var(--app-ui-scale)); font-weight: 500; line-height: 1.5; letter-spacing: normal; }
+.shared-appearance-dialog button { color: inherit; font: inherit; cursor: default; border: 0; border-radius: var(--app-control-radius); background: transparent; padding: 5px 8px; min-height: 32px; }
+.shared-appearance-dialog .shared-appearance-close { flex: none; min-width: 32px; padding: 0; font-size: 24px; line-height: 1; }
+.shared-appearance-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 20px; align-items: center; margin: 0 0 22px; }
+.shared-appearance-row output { font-variant-numeric: tabular-nums; opacity: .7; }
+.shared-appearance-row input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; min-height: 24px; accent-color: var(--app-control-accent); cursor: default; }
+.shared-appearance-row select { color: inherit; font: inherit; min-height: 32px; min-width: 116px; max-width: 100%; padding: 5px 8px; border: 1px solid var(--app-control-line); border-radius: var(--app-control-radius); background: var(--app-control-field); cursor: default; }
+.shared-appearance-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; padding-top: 15px; border-top: 1px solid var(--app-control-line); }
+.shared-appearance-reset { margin-right: auto; }
+.shared-appearance-error { color: var(--app-control-accent); font-size: .9em; }
+.shared-appearance-dialog [hidden] { display: none !important; }
+:where(.shared-appearance-trigger, .shared-appearance-dialog button, .shared-appearance-dialog input, .shared-appearance-dialog select):focus-visible { outline: var(--app-focus-ring); outline-offset: 3px; }
+:where(.shared-appearance-trigger, .shared-appearance-dialog button, .shared-appearance-dialog input, .shared-appearance-dialog select):disabled { opacity: .45; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  :where(.shared-appearance-trigger, .shared-appearance-dialog button):not(:disabled):hover { background-color: var(--app-control-hover); }
+  .shared-appearance-dialog select:not(:disabled):not(:focus):hover { border-color: var(--app-control-ink); }
+}
+.shared-appearance-trigger:not(:disabled):active, .shared-appearance-dialog button:not(:disabled):active { background-color: var(--app-control-press); }
+@media (max-width: 760px), (pointer: coarse) {
+  .shared-appearance-dialog { padding: 20px; }
+  .shared-appearance-dialog button, .shared-appearance-dialog select, .shared-appearance-row input[type="range"] { min-height: 44px; }
+  .shared-appearance-dialog .shared-appearance-close { min-width: 44px; }
+  .shared-appearance-dialog select { font-size: max(16px, 1em); }
+  .shared-appearance-trigger { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-color-scheme: dark) {
+  :root { --app-control-ink: var(--ink, #e2dfd4); --app-control-surface: var(--paper, #252622); --app-control-field: var(--field, #22231f); --app-control-line: var(--line, #414238); --app-control-accent: var(--accent, #d19889); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shared-appearance-dialog, .shared-appearance-dialog *, .shared-appearance-trigger { animation: none !important; transition: none !important; scroll-behavior: auto; }
+}

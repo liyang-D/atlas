@@ -1,0 +1,67 @@
+/* Shared tag picker: appearance follows each app's shared control tokens. */
+.shared-tag-input, .shared-tag-popup {
+  --tag-ink: var(--text, var(--app-control-ink, var(--ink, #302f2b)));
+  --tag-surface: var(--raised, var(--app-control-field, var(--field, var(--paper, #faf9f4))));
+  --tag-line: var(--app-control-line, var(--line, #deded2));
+  --tag-accent: var(--gold, var(--green, var(--app-control-accent, var(--accent, #6e514b))));
+}
+.shared-tag-input {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px;
+  width: 100%; min-width: 0; min-height: 36px; box-sizing: border-box;
+  padding: 4px 8px; border: 1px solid var(--tag-line);
+  border-radius: var(--app-control-radius, 5px); background: var(--tag-surface); color: var(--tag-ink);
+  font: inherit; line-height: 1.4; transition: border-color 120ms ease, background-color 120ms ease;
+}
+.shared-tag-input:focus-within { border-color: color-mix(in srgb, var(--tag-accent) 55%, var(--tag-line)); }
+.shared-tag-chips { display: contents; }
+.shared-tag-chip {
+  display: inline-flex; align-items: center; max-width: 100%; min-width: 0; gap: 2px;
+  padding-left: 7px; border-radius: 4px;
+  background: color-mix(in srgb, var(--tag-accent) 10%, var(--tag-surface));
+  color: var(--tag-ink); font-size: .94em; line-height: 1.35;
+}
+.shared-tag-chip-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shared-tag-input .shared-tag-remove {
+  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+  width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0;
+  border: 0; border-radius: 4px; background: transparent; color: inherit;
+  font: inherit; font-size: 18px; line-height: 1; cursor: default; box-shadow: none;
+  transition: background-color 120ms ease;
+}
+.shared-tag-input .shared-tag-remove:hover:not(:disabled), .shared-tag-input .shared-tag-remove:focus-visible {
+  background: color-mix(in srgb, var(--tag-accent) 12%, transparent); outline: none;
+}
+.shared-tag-input .shared-tag-query {
+  flex: 1 1 88px; width: 88px; min-width: 60px; max-width: 100%; min-height: 26px; height: auto;
+  margin: 0; padding: 2px 0; border: 0; border-radius: 0; outline: none; box-shadow: none;
+  background: transparent; color: inherit; font: inherit; line-height: 1.4;
+}
+.shared-tag-query::placeholder { color: color-mix(in srgb, var(--tag-ink) 48%, transparent); opacity: 1; }
+.shared-tag-input.is-disabled { opacity: .55; }
+.shared-tag-input.is-readonly .shared-tag-remove { display: none; }
+.shared-tag-popup {
+  position: fixed; z-index: 10000; box-sizing: border-box; overflow: auto; overscroll-behavior: contain;
+  margin: 0; padding: 4px; border: 1px solid var(--tag-line);
+  border-radius: var(--app-control-radius, 5px); background: var(--panel, var(--app-control-surface, var(--paper, #f7f5ee)));
+  color: var(--tag-ink);
+  box-shadow: 0 6px 20px #00000016; font: inherit; font-size: calc(13px * var(--app-ui-scale, 1)); line-height: 1.4;
+}
+.shared-tag-popup[hidden] { display: none !important; }
+.shared-tag-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px;
+  box-sizing: border-box; padding: 6px 8px; border-radius: 3px; cursor: default;
+  transition: background-color 100ms ease; overflow-wrap: anywhere;
+}
+.shared-tag-option.is-active { background: color-mix(in srgb, var(--tag-ink) 7%, transparent); }
+.shared-tag-option-text { min-width: 0; }
+.shared-tag-hint { flex: 0 0 auto; opacity: .55; font-size: .85em; }
+@media (pointer: coarse), (max-width: 600px) {
+  .shared-tag-input { min-height: 44px; padding: 4px 8px; gap: 4px; }
+  .shared-tag-input .shared-tag-query { min-height: 34px; font-size: 16px; }
+  .shared-tag-input .shared-tag-remove { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  .shared-tag-option { min-height: 44px; padding: 9px 10px; }
+  .shared-tag-popup { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shared-tag-input, .shared-tag-remove, .shared-tag-option { transition: none; }
+}

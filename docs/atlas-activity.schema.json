@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "collectionId",
+    "date",
+    "mode",
+    "text"
+  ],
+  "properties": {
+    "schema": {
+      "const": "atlas-activity/v1"
+    },
+    "id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "collectionId": {
+      "$ref": "#/$defs/uuid"
+    },
+    "date": {
+      "$ref": "#/$defs/date"
+    },
+    "mode": {
+      "enum": [
+        "time",
+        "progress",
+        "complete",
+        "review"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "domain": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "tags": {
+      "$ref": "#/$defs/strings"
+    },
+    "links": {
+      "$ref": "#/$defs/links"
+    },
+    "sourceRefs": {
+      "$ref": "#/$defs/strings"
+    },
+    "durationMinutes": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "progressTo": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "progress"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "required": [
+          "progressTo"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "progressTo"
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\r\\n]*$"
+      }
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "label",
+          "uri",
+          "relation"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "uri": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(https?://|file://|/)"
+          },
+          "relation": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  },
+  "title": "Atlas linked activity request v1"
+}

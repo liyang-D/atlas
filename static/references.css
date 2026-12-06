@@ -1,0 +1,64 @@
+.reference-panel { border-top:1px solid var(--line); margin-top:24px; padding-top:18px; }
+.reference-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
+.reference-heading h3 { margin:0; font-size:calc(13px * var(--app-ui-scale,1)); font-weight:500; color:var(--muted); }
+.reference-icon { display:inline-flex; align-items:center; justify-content:center; flex:0 0 30px; width:30px; height:30px; padding:6px; border:0; border-radius:5px; background:transparent; color:var(--muted); cursor:default; }
+.reference-icon svg { width:18px; height:18px; }
+.reference-icon:enabled:hover,.reference-icon:focus-visible { background:var(--app-control-hover,var(--selected)); color:var(--accent); }
+.reference-icon:enabled:active { background:var(--app-control-press,var(--selected)); }
+.reference-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; min-height:38px; padding:5px 0; }
+.reference-open:not(.link-button) { flex:1 1 200px; min-width:0; padding:3px 0; border:0; background:transparent; color:var(--accent); text-align:left; line-height:1.6; font:inherit; font-size:calc(13px * var(--app-ui-scale,1)); overflow-wrap:anywhere; cursor:default; }
+.reference-open:not(.link-button):enabled:hover { text-decoration:underline; text-underline-offset:3px; }
+.reference-open:disabled { color:var(--muted); opacity:.75; }
+.reference-meta { color:var(--muted); font-size:calc(11px * var(--app-ui-scale,1)); font-variant-numeric:tabular-nums; }
+.reference-status,.reference-empty { margin:8px 0; color:var(--muted); font-size:calc(12px * var(--app-ui-scale,1)); }
+.reference-status.error { color:var(--error,#9a4a42); }
+.reference-picker { margin-top:12px; border:1px solid var(--line); border-radius:5px; padding:10px; background:var(--field,var(--paper)); }
+.reference-search-row { display:flex; align-items:center; gap:8px; }
+.reference-search { flex:1; min-width:0; border:1px solid var(--line); background:var(--paper); color:var(--ink); padding:7px 9px; font:inherit; font-size:calc(13px * var(--app-ui-scale,1)); border-radius:4px; }
+.reference-choices { max-height:280px; overflow:auto; overscroll-behavior:contain; margin-top:9px; }
+.reference-choice { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; width:100%; padding:8px; border:0; border-radius:4px; background:transparent; color:var(--ink); text-align:left; cursor:default; font:inherit; }
+.reference-choice-title { flex:1 1 150px; min-width:0; font-size:calc(13px * var(--app-ui-scale,1)); overflow-wrap:anywhere; }
+.reference-choice:enabled:hover,.reference-choice.is-active { background:var(--app-control-hover,var(--selected)); }
+.reference-choice[aria-selected="true"] { opacity:.65; }
+.reference-check { color:var(--accent); }
+.reference-journal { border:0; margin:0 0 31px; padding:0; }
+.reference-journal .reference-heading { justify-content:flex-start; gap:10px; margin:0 0 10px; }
+.reference-journal .reference-heading h3 { margin:0; line-height:1.6; font-weight:400; }
+.reference-journal .reference-heading .reference-icon { width:26px; height:26px; flex-basis:26px; padding:5px; }
+.reference-journal .reference-row { flex-wrap:nowrap; gap:12px; min-height:0; padding:0; margin:0 0 7px; }
+.reference-journal .reference-open { flex:1; min-width:0; cursor:pointer; }
+.reference-journal .reference-open:disabled { cursor:default; }
+.notes-timeline .reference-panel { border:0; margin:0; padding:0; }
+.reference-timeline .reference-heading { margin-bottom:20px; }
+.reference-timeline .reference-heading h3 { font-weight:400; }
+.reference-timeline-list { padding-left:15px; }
+.reference-timeline-day { position:relative; padding:0 0 20px 6px; }
+.reference-timeline-day::before { content:''; position:absolute; top:9px; bottom:-9px; left:-11px; width:1px; background:var(--line); }
+.reference-timeline-day:last-child::before { bottom:18px; }
+.reference-timeline-date { position:relative; margin:0 0 9px; color:var(--muted); font-size:calc(11px * var(--app-ui-scale,1)); font-weight:400; line-height:1.6; font-variant-numeric:tabular-nums; }
+.reference-timeline-date::before { content:''; position:absolute; left:-20px; top:5px; width:5px; height:5px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px var(--paper); }
+.reference-timeline-entry { flex-wrap:nowrap; align-items:flex-start; gap:7px; min-height:0; padding:0; margin:0 0 12px; }
+.reference-timeline-entry:last-child { margin-bottom:0; }
+.reference-entry-content { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.reference-timeline .reference-open:not(.link-button) { flex:none; color:var(--ink); font-size:calc(13px * var(--app-ui-scale,1)); line-height:1.6; padding:3px 0; }
+.reference-timeline .reference-open:enabled:hover { color:var(--accent); }
+.reference-timeline-entry>.reference-icon { opacity:.45; }
+.reference-timeline-entry:hover>.reference-icon,.reference-timeline-entry:focus-within>.reference-icon { opacity:1; }
+.reference-duration { display:block; }
+.reference-timeline .reference-picker { padding:9px; }
+.reference-timeline .reference-choice { padding:7px 4px; }
+.reference-timeline .reference-choice-title { flex-basis:100%; }
+.reference-timeline .reference-choices { max-height:320px; }
+.reference-timeline .reference-empty { margin-left:-15px; }
+@media(max-width:760px) {
+  .reference-icon { flex-basis:44px; width:44px; height:44px; }
+  .reference-open:not(.link-button) { min-height:44px; display:flex; align-items:center; font-size:calc(14px * var(--app-ui-scale,1)); }
+  .reference-meta { font-size:calc(11px * var(--app-ui-scale,1)); }
+  .reference-search { min-height:44px; font-size:max(16px,calc(16px * var(--app-ui-scale,1))); }
+  .reference-choice { min-height:48px; }
+  .reference-journal .reference-heading .reference-icon { width:44px; height:44px; flex-basis:44px; padding:12px; }
+  .reference-journal .reference-open { min-height:44px; display:flex; align-items:center; }
+  .reference-timeline-entry>.reference-icon { opacity:1; }
+  .reference-timeline .reference-open:not(.link-button) { font-size:calc(14px * var(--app-ui-scale,1)); }
+  .reference-timeline .reference-choice-title { flex-basis:150px; }
+}

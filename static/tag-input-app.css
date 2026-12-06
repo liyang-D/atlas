@@ -1,0 +1,14 @@
+/* Match existing editor fields without changing mobile safe-area layout. */
+.editor-form .shared-tag-input {
+  min-height: 47px;
+  font-size: calc(14px * var(--app-ui-scale, 1));
+}
+.notes-editor-tags .shared-tag-input {
+  flex: 1; min-height: 38px;
+  padding: 4px 0; border: 0; border-radius: 0; background: transparent;
+  font-size: calc(13px * var(--app-ui-scale, 1));
+}
+@media (max-width: 760px) {
+  .editor-form .shared-tag-input { min-height: 50px; border-radius: 10px; }
+  .shared-tag-input .shared-tag-query { font-size: max(16px, calc(16px * var(--app-ui-scale, 1))); }
+}
