@@ -369,6 +369,8 @@ class StoreTests(unittest.TestCase):
         reflection = request("review-get", "--anchor", "2026-12-01")
         saved = request("review-save", "--anchor", "2026-12-01", "--revision", reflection["revision"], content="中文复盘\n第二行")
         self.assertEqual("中文复盘\n第二行", saved["item"]["text"])
+        replaced = request("review-save", "--anchor", "2026-12-01", "--revision", saved["revision"], content="中文复盘\r\n第二行\r末行")
+        self.assertEqual("中文复盘\n第二行\n末行", replaced["item"]["text"])
 
 
 if __name__ == "__main__":

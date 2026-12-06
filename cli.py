@@ -179,7 +179,13 @@ def main(argv=None):
                 if args.command == 'review-get':
                     result = reviews.get(args.period, args.anchor)
                 else:
-                    content = sys.stdin.buffer.read().decode('utf-8-sig') if args.file == '-' else Path(args.file).read_text(encoding='utf-8')
+                    if args.file == '-':
+                        content = sys.stdin.buffer.read().decode('utf-8-sig')
+                        # Match text-file universal newlines after decoding the
+                        # UTF-8 pipe, including Windows CRLF and legacy CR.
+                        content = content.replace('\r\n', '\n').replace('\r', '\n')
+                    else:
+                        content = Path(args.file).read_text(encoding='utf-8')
                     result = reviews.save(args.period, args.anchor, content, args.revision)
         elif args.command == 'sources' or (args.command in ('list', 'get') and args.include_sources):
             from core.sources import Sources
