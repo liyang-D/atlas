@@ -381,3 +381,8 @@ p.import-row-error { color:var(--error); }
   .domain-tone-8 { --domain-color:#a1aebd; --domain-ink:#cad4de; --domain-bg:#333c43; }
   .heat-1 { background:#302e39; color:#c8bfdc; }.heat-2 { background:#3a3546; color:#d0c6e6; }.heat-3 { background:#463d56; color:#ddd2f1; }.heat-4 { background:#544766; color:#eee5fb; }
 }
+
+/* Domains share the existing metadata line to keep collection rows compact. */
+.collection-tags .domain-pill { white-space:nowrap; }
+
+.review-domain-note { color:var(--muted); font-size:calc(11px*var(--app-ui-scale,1)); line-height:1.5; margin:-8px 0 16px; }

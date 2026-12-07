@@ -21,7 +21,7 @@ const textTree=node=>[node.textContent,...node.children.map(textTree)].filter(Bo
 const settle=async()=>{for(let i=0;i<12;i++)await new Promise(resolve=>setImmediate(resolve));};
 function summary(period='day',anchor='2026-12-03'){
  const start=period==='day'?anchor:'2026-11-30',end=period==='day'?anchor:'2026-12-06';
- return {period,start,end,title:period==='day'?anchor:`${start} 至 ${end}`,days:[{date:anchor,count:1,minutes:90,knownDurationCount:1}],activities:[{id:'j',title:'编辑',text:'阅读是我的爱好',date:anchor,domain:'reading',durationMinutes:90}],domains:[{domain:'reading',count:1,minutes:90,knownDurationCount:1}],stats:{activityCount:1,domainCount:1,activeDays:1,recordedMinutes:90,knownDurationCount:1,unknownDurationCount:0},completed:[],ongoing:[],relatedSources:[],warnings:[]};
+ return {period,start,end,title:period==='day'?anchor:`${start} 至 ${end}`,days:[{date:anchor,count:1,minutes:90,knownDurationCount:1,domains:[{domain:'阅读',count:1,minutes:90,knownDurationCount:1}]}],activities:[{id:'j',title:'编辑',text:'阅读是我的爱好',date:anchor,domain:'reading',durationMinutes:90}],domains:[{domain:'reading',count:1,minutes:90,knownDurationCount:1}],stats:{activityCount:1,domainCount:1,activeDays:1,recordedMinutes:90,knownDurationCount:1,unknownDurationCount:0},completed:[],ongoing:[],relatedSources:[],warnings:[]};
 }
 async function fixture(language='en',navigation){
  const ids=new Map(),requests=[],catalog={},notesEvents=[];
@@ -42,7 +42,7 @@ async function fixture(language='en',navigation){
   else if(path.startsWith('/api/review/reflection'))value={item:null,revision:'reflection'};
   return {ok:true,status:200,json:async()=>clone(value)};
  }});
- vm.runInContext(code.replace(/\}\)\(\);\s*$/,'globalThis.unit={state,data,filters,review,domainLabel,domainTone,editorDomain,formValues,renderReview,progressLabel,activityProgress,durationLabel,statusPill,renderCollectionBrowser,editItem,renderImportPreview,syncFilters,switchTab,restoreLanguageContext,openImport};})();'),context);await settle();
+ vm.runInContext(code.replace(/\}\)\(\);\s*$/,'globalThis.unit={state,data,filters,review,domainLabel,domainTone,canonicalDomain,formValues,renderReview,progressLabel,activityProgress,durationLabel,statusPill,renderCollectionBrowser,editItem,renderImportPreview,syncFilters,switchTab,restoreLanguageContext,openImport};})();'),context);await settle();
  return {unit:context.unit,window:context.window,get,requests,collections,journals,catalog,notesEvents};
 }
 
@@ -50,15 +50,15 @@ test('English system labels preserve literal Chinese record titles, categories, 
  const f=await fixture();await f.unit.switchTab('collection');f.unit.state.collectionView='board';f.unit.renderCollectionBrowser();const before=JSON.stringify(f.collections);
  assert.match(textTree(f.get('collection-items')),/In progress/);assert.match(textTree(f.get('collection-items')),/编辑/);
  assert.match(textTree(f.get('collection-items')),/电影/);assert.match(textTree(f.get('collection-items')),/阅读/);
- assert.equal(f.unit.domainLabel('reading'),'Reading');assert.equal(f.unit.domainLabel('阅读'),'阅读');
+ assert.equal(f.unit.domainLabel('reading'),'Reading');assert.equal(f.unit.domainLabel('阅读'),'Reading');
  assert.match(textTree(f.unit.statusPill('completed')),/Completed/);assert.equal(f.unit.progressLabel(f.collections[0]),'2 / 3 ep');
  assert.equal(JSON.stringify(f.collections),before);assert.equal(f.requests.filter(item=>item.opts.method).length,0);
 });
 
 test('English domain editors round-trip canonical enum values and preserve existing custom domains',async()=>{
- const f=await fixture();await f.unit.editItem(f.journals[0]);assert.equal(f.get('journal-domain').value,'Reading');assert.equal(f.unit.formValues().domain,'reading');
- f.unit.state.editing=null;const custom={...f.journals[0],domain:'阅读'};await f.unit.editItem(custom);assert.equal(f.get('journal-domain').value,'阅读');assert.equal(f.unit.formValues().domain,'阅读');
- f.unit.state.editing=null;const englishCustom={...f.journals[0],domain:'Reading'};await f.unit.editItem(englishCustom);assert.equal(f.unit.formValues().domain,'Reading');
+ const f=await fixture();await f.unit.editItem(f.journals[0]);assert.equal(f.get('item-domains').value,'Reading');assert.deepEqual(Array.from(f.unit.formValues().domains),['reading']);
+ f.unit.state.editing=null;const custom={...f.journals[0],domain:'阅读'};await f.unit.editItem(custom);assert.equal(f.get('item-domains').value,'Reading');assert.deepEqual(Array.from(f.unit.formValues().domains),['reading']);
+ f.unit.state.editing=null;const englishCustom={...f.journals[0],domain:'Reading'};await f.unit.editItem(englishCustom);assert.deepEqual(Array.from(f.unit.formValues().domains),['reading']);
  assert.equal(f.requests.filter(item=>item.opts.method).length,0);
 });
 
@@ -113,4 +113,39 @@ test('activity progress separates English numbers and units while retaining Chin
  assert.equal(en.unit.activityProgress(activity('custom',2,3,'')),'2 → 3');
  assert.equal(en.unit.activityProgress(activity('second',3661,3721)),'01:01:01 → 01:02:01');
  assert.equal(JSON.stringify(pages),original);
+});
+
+test('entering Review with API domain buckets renders the complete page in both languages',async()=>{
+ for(const language of ['en','zh']) for(const period of ['day','week','month']) {
+  const f=await fixture(language);f.unit.review.period=period;f.unit.review.anchor='2026-12-03';
+  await f.unit.switchTab('review');
+  assert.equal(f.get('review-message').hidden,true,`${language} ${period}: no caught render failure`);
+  assert.equal(f.get('review-message').textContent,'');
+  assert.match(textTree(f.get('review-activities')),/编辑/,`${language} ${period}: entries after both calendars render`);
+  assert.ok(f.get('review-output-calendar').children.length>=8,`${language} ${period}: completion calendar renders on first load`);
+  assert.ok(f.get('review-ongoing').children.length>0,`${language} ${period}: lower review sections render`);
+  assert.equal(f.unit.review.revision,'reflection',`${language} ${period}: reflection response is committed`);
+  assert.equal(f.requests.filter(item=>item.opts.method).length,0);
+ }
+});
+
+test('all seven canonical domains have bilingual labels while user content stays unchanged',async()=>{
+ const en=await fixture('en'),zh=await fixture('zh');
+ const approved=[['general','日常','General'],['technology','技术','Technology'],['reading','阅读','Reading'],['research','研究','Research'],['music','音乐','Music'],['language','语言','Language'],['arts','艺术','Arts']];
+ for(const [domain,chinese,english] of approved){assert.equal(en.unit.domainLabel(domain),english);assert.equal(zh.unit.domainLabel(domain),chinese);assert.equal(en.unit.canonicalDomain(chinese),domain);}
+ const item={...en.journals[0],title:'音乐',text:'音乐与艺术',domains:approved.map(([domain])=>domain),tags:['音乐','艺术']};delete item.domain;
+ await en.unit.editItem(item);const output=en.unit.formValues();
+ assert.deepEqual(Array.from(output.domains),approved.map(([domain])=>domain));assert.deepEqual(Array.from(output.tags),['音乐','艺术']);
+ assert.equal(output.title,'音乐');assert.equal(output.text,'音乐与艺术');assert.equal(en.requests.filter(item=>item.opts.method).length,0);
+});
+
+
+test('custom domain vocabulary stays literal across interface languages',async()=>{
+ const en=await fixture('en'),zh=await fixture('zh');
+ for(const domain of ['learning','travel','cooking','other','vocabulary','Vocabulary','学习','旅行','My Team']){
+  assert.equal(en.unit.domainLabel(domain),domain);assert.equal(zh.unit.domainLabel(domain),domain);
+  assert.equal(en.unit.canonicalDomain(domain),domain);assert.equal(zh.unit.canonicalDomain(domain),domain);
+ }
+ const item={...en.journals[0],domains:['My Team','旅行'],tags:['Fiction']};delete item.domain;
+ await en.unit.editItem(item);assert.deepEqual(Array.from(en.unit.formValues().domains),['My Team','旅行']);
 });

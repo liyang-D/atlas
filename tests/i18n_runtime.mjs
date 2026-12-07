@@ -36,3 +36,12 @@ test('all public static labels and accessibility attributes translate before fea
  assert.equal(h.i18n.t('每日完成项目数量日历，点击每日格子查看当天，点击空白返回本周'),'Daily completed items. Select a day; select a gap to return to the week.');
  assert.equal(h.user.textContent,'日记','literal user content remains untouched');
 });
+
+test('required-domain and broad-domain-as-tag errors remain actionable in English',()=>{
+ const h=fixture('en');
+ assert.match(h.i18n.error('请至少选择一个领域；缺少 domains。'),/Choose at least one domain/);
+ assert.match(h.i18n.error('请至少选择一个领域；domains 使用非空文字数组。'),/non-empty array/);
+ assert.equal(h.i18n.error('艺术 是领域，请放在领域中，不重复作为标签。'),'艺术 is a domain. Add it to domains rather than tags.');
+ assert.equal(h.i18n.t('领域（必填，可多选）'),'Domains (required, select one or more)');
+ assert.equal(h.i18n.error('请只使用 domains，不同时提交 domain。'),'Use domains only; do not also provide domain.');
+});

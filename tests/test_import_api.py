@@ -48,7 +48,7 @@ class ImportAPITests(unittest.TestCase):
             connection.close()
 
     def document(self, entity='journal'):
-        item = {'id': str(uuid.uuid4()), 'title': '隔离导入示例'}
+        item = {"domains": ["日常"], 'id': str(uuid.uuid4()), 'title': '隔离导入示例'}
         if entity == 'journal':
             item.update(date='2026-11-29', text='只写临时测试目录', durationMinutes=90)
         return {'schema': 'atlas-import/v1', 'entity': entity, 'items': [item]}

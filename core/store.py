@@ -17,8 +17,7 @@ import uuid
 from .search import matches as search_matches
 
 
-class ValidationError(ValueError):
-    pass
+from .taxonomy import TAG_ALIASES, ValidationError, domains_value, input_taxonomy, legacy_taxonomy, selected_domains, tags_value
 
 
 class Conflict(Exception):
@@ -33,9 +32,9 @@ ENTITIES = ("collection", "journal")
 STATUS = {"wishlist", "in_progress", "completed", "paused", "dropped"}
 COMPLETION = {"yes", "no", "unknown", "not_applicable"}
 UNITS = {"episode", "page", "chapter", "minute", "second", "custom"}
-COMMON = {"id", "tags", "links", "sourceRefs", "created_at", "updated_at"}
+COMMON = {"id", "domains", "tags", "links", "sourceRefs", "created_at", "updated_at"}
 COLLECTION_FIELDS = COMMON | {"title", "kind", "status", "progress", "scope", "completed_at", "reviewed", "favourite", "notes"}
-JOURNAL_FIELDS = COMMON | {"date", "title", "text", "domain", "durationMinutes", "collectionId", "activity"}
+JOURNAL_FIELDS = COMMON | {"date", "title", "text", "durationMinutes", "collectionId", "activity"}
 ACTIVITY_MODES = {"time", "progress", "complete", "review"}
 ACTIVITY_STATE_FIELDS = ("progress", "status", "completed_at", "reviewed")
 
@@ -128,7 +127,7 @@ def selected_values(value, field):
 
 def selected_tags(value):
     """Accept the legacy single tag or a list; all returned tags must match."""
-    return selected_values(value, "tag")
+    return list(dict.fromkeys(TAG_ALIASES.get(tag, tag) for tag in selected_values(value, "tag")))
 
 
 def links_value(value):
@@ -177,7 +176,11 @@ def progress_value(value):
 
 def activity_value(value):
     fields = {"schema", "mode", "durationBasis", "collectionTitle", "requestHash", "before", "after", "collectionUpdatedAt"}
-    if not isinstance(value, dict) or set(value) != fields or value.get("schema") != "atlas-activity-record/v1":
+    if isinstance(value, dict) and value.get('schema') == 'atlas-activity-record/v2':
+        fields = fields | {'requestDomains'}
+        domains_value(value.get('requestDomains'))
+    if (not isinstance(value, dict) or set(value) != fields
+            or value.get('schema') not in {'atlas-activity-record/v1', 'atlas-activity-record/v2'}):
         raise ValidationError("activity 元数据格式无效。")
     if not isinstance(value["mode"], str) or value["mode"] not in ACTIVITY_MODES:
         raise ValidationError("activity.mode 无效。")
@@ -214,7 +217,8 @@ def validate_item(entity, item):
         raise ValidationError("条目字段不符；缺少：" + ", ".join(sorted(missing)) + "；未知：" + ", ".join(sorted(unknown)))
     result = deepcopy(item)
     result["id"] = uuid_value(item["id"])
-    result["tags"] = string_list(item["tags"], "tags")
+    result["domains"] = domains_value(item["domains"])
+    result["tags"] = tags_value(item["tags"], result["domains"])
     result["sourceRefs"] = string_list(item["sourceRefs"], "sourceRefs")
     result["links"] = links_value(item["links"])
     for field in ("created_at", "updated_at"):
@@ -243,12 +247,12 @@ def validate_item(entity, item):
         date_value(item["date"], "date")
         text(item["title"], "title", empty=True, nullable=True)
         text(item["text"], "text")
-        result["domain"] = text(item["domain"], "domain").strip()
         duration = item.get('durationMinutes')
         if duration is not None and (isinstance(duration, bool) or not isinstance(duration, (int, float)) or
                                      (isinstance(duration, float) and not math.isfinite(duration)) or duration < 0):
             raise ValidationError('durationMinutes 应为非负有限分钟数或空值。')
-        result['durationMinutes'] = duration
+        if 'durationMinutes' in item:
+            result['durationMinutes'] = duration
         if item.get('collectionId') is not None:
             result['collectionId'] = uuid_value(item['collectionId'])
         if item.get('activity') is not None:
@@ -271,17 +275,23 @@ class Store:
 
     def _read(self):
         if not self.path.exists():
-            return {"schema": "atlas/v1", "collection": [], "journal": []}, digest(b""), None
+            return {"schema": "atlas/v2", "collection": [], "journal": []}, digest(b""), None
         raw = self.path.read_bytes()
         document = decode_json(raw)
-        if not isinstance(document, dict) or set(document) != {"schema", *ENTITIES} or document.get("schema") != "atlas/v1":
+        if not isinstance(document, dict) or set(document) != {"schema", *ENTITIES} or document.get("schema") not in {"atlas/v1", "atlas/v2"}:
             raise ValidationError("Atlas 数据 schema 无效，文件未被更改。")
+        if any(not isinstance(document[entity], list) for entity in ENTITIES):
+            raise ValidationError("collection 和 journal 应为列表。")
+        legacy = document["schema"] == "atlas/v1"
+        if legacy:
+            document = {**document, "schema": "atlas/v2", **{entity: [legacy_taxonomy(item) for item in document[entity]] for entity in ENTITIES}}
         seen = set()
         for entity in ENTITIES:
             if not isinstance(document[entity], list):
                 raise ValidationError(entity + " 应为列表。")
-            for item in document[entity]:
+            for index, item in enumerate(document[entity]):
                 cleaned = validate_item(entity, item)
+                document[entity][index] = cleaned
                 if cleaned["id"] in seen:
                     raise ValidationError("Atlas 数据存在重复 id。")
                 seen.add(cleaned["id"])
@@ -299,9 +309,10 @@ class Store:
             result.setdefault('durationMinutes', None)
         return result
 
-    def list(self, entity, q="", status="", kind="", tag="", favourite=None):
+    def list(self, entity, q="", status="", kind="", tag="", favourite=None, domain=""):
         self._entity(entity)
         tags = selected_tags(tag)
+        domains = selected_domains(domain)
         statuses = selected_values(status, "status")
         kinds = selected_values(kind, "kind")
         if not isinstance(q, str):
@@ -317,6 +328,8 @@ class Store:
                 items = [item for item in items if item.get(field) in values]
         if tags:
             items = [item for item in items if all(tag in item["tags"] for tag in tags)]
+        if domains:
+            items = [item for item in items if set(domains).intersection(item["domains"])]
         if favourite is not None:
             items = [item for item in items if item.get("favourite") is favourite]
         return {"items": [self._public(entity, item) for item in items], "revision": revision}
@@ -380,6 +393,7 @@ class Store:
             raise ValidationError("条目应为 JSON 对象。")
         if any(not isinstance(key, str) for key in item):
             raise ValidationError("条目字段名应为文字。")
+        item = input_taxonomy(item)
         allowed = (COLLECTION_FIELDS if entity == "collection" else JOURNAL_FIELDS) - {"created_at", "updated_at", "activity"}
         if set(item) - allowed:
             raise ValidationError("未知或系统字段：" + ", ".join(sorted(set(item) - allowed)))
@@ -390,7 +404,7 @@ class Store:
         if entity == "collection":
             defaults = {"kind": "其他", "status": "wishlist", "progress": {"current": None, "total": None, "unit": "custom", "label": None}, "scope": None, "completed_at": None, "reviewed": "unknown", "favourite": False, "notes": ""}
         else:
-            defaults = {"title": "", "domain": "general", "durationMinutes": None}
+            defaults = {"title": "", "durationMinutes": None}
         merged = {**defaults, **common, **deepcopy(item)}
         if entity == "collection" and isinstance(item.get("progress"), dict):
             merged["progress"] = {**defaults["progress"], **item["progress"]}
@@ -419,8 +433,8 @@ class Store:
     def _import_document(document, entity=None):
         if not isinstance(document, dict) or set(document) != {"schema", "entity", "items"}:
             raise ValidationError("导入文件只包含 schema、entity、items。")
-        if document.get("schema") != "atlas-import/v1":
-            raise ValidationError("导入 schema 应为 atlas-import/v1。")
+        if document.get("schema") not in {"atlas-import/v1", "atlas-import/v2"}:
+            raise ValidationError("导入 schema 应为 atlas-import/v2（兼容 v1）。")
         selected = document.get("entity")
         Store._entity(selected)
         if entity is not None:
@@ -461,7 +475,7 @@ class Store:
                     row["status"] = "error"
                     row["errors"].append("同一导入文件内 id 重复。")
         counts = {status: sum(row["status"] == status for row in rows) for status in ("new", "duplicate", "error")}
-        return {"schema": "atlas-import-preview/v1", "entity": entity, "revision": revision,
+        return {"schema": "atlas-import-preview/v2", "entity": entity, "revision": revision,
                 "canImport": counts["error"] == 0 and counts["new"] > 0, "items": rows, "counts": counts}
 
     def preview_import(self, document, entity=None):
@@ -510,11 +524,11 @@ class Store:
     @staticmethod
     def _activity_request(document):
         required = {'schema', 'id', 'collectionId', 'date', 'mode', 'text'}
-        optional = {'title', 'domain', 'tags', 'links', 'sourceRefs', 'durationMinutes', 'progressTo'}
+        optional = {'title', 'domain', 'domains', 'tags', 'links', 'sourceRefs', 'durationMinutes', 'progressTo'}
         if not isinstance(document, dict) or required - set(document) or set(document) - required - optional:
             raise ValidationError('活动请求需要 schema、id、collectionId、date、mode、text，不能包含未知字段。')
-        if document['schema'] != 'atlas-activity/v1':
-            raise ValidationError('活动 schema 应为 atlas-activity/v1。')
+        if document['schema'] not in {'atlas-activity/v1', 'atlas-activity/v2'}:
+            raise ValidationError('活动 schema 应为 atlas-activity/v2（兼容 v1）。')
         mode = document['mode']
         if not isinstance(mode, str) or mode not in ACTIVITY_MODES:
             raise ValidationError('活动 mode 应为 time、progress、complete 或 review。')
@@ -544,19 +558,56 @@ class Store:
         request_hash = digest(json.dumps(canonical, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf-8'))
         return cleaned, mode, document.get('progressTo'), supplied_duration, request_hash
 
+    @staticmethod
+    def _legacy_activity_hash(document):
+        """Reproduce a v1 receipt exactly; taxonomy migration never edits receipts."""
+        if not isinstance(document, dict) or document.get('schema') != 'atlas-activity/v1' or 'domains' in document:
+            return None
+        probe = {key: deepcopy(value) for key, value in document.items() if key not in {'domain', 'tags'}}
+        cleaned, mode, target, supplied, _ = Store._activity_request({**probe, 'domains': ['general'], 'tags': []})
+        canonical = {key: value for key, value in cleaned.items() if key not in {'created_at', 'updated_at', 'domains'}}
+        canonical['domain'] = text(document.get('domain', 'general'), 'domain').strip()
+        canonical['tags'] = string_list(document.get('tags', []), 'tags')
+        canonical.update(mode=mode, durationProvided=supplied)
+        if mode == 'progress':
+            canonical['progressTo'] = target
+        return digest(json.dumps(canonical, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf-8'))
+
     def record_activity(self, document, revision):
-        values, mode, target, supplied_duration, request_hash = self._activity_request(document)
+        legacy_hash = self._legacy_activity_hash(document)
+        # Validate structure before acquiring a write lock. Missing domains can
+        # only inherit from the target inside the same transaction.
+        probe = deepcopy(document)
+        if isinstance(probe, dict):
+            if 'domain' not in probe and 'domains' not in probe:
+                probe['domains'] = ['general']
+            if legacy_hash is not None:
+                probe['tags'] = []
+        probe_values, _, _, _, _ = self._activity_request(probe)
 
         def change(data):
-            collection = self._collection(data, values['collectionId'])
-            for entity in ENTITIES:
-                for previous in data[entity]:
-                    if previous['id'] != values['id']:
-                        continue
-                    if (entity == 'journal' and previous.get('collectionId') == values['collectionId']
-                            and (previous.get('activity') or {}).get('requestHash') == request_hash):
-                        return {'journal': self._public('journal', previous), 'collection': deepcopy(collection), 'replayed': True}
-                    raise ValidationError('活动 id 已存在且请求不同，请保留原 ID 核对，不覆盖旧记录。')
+            collection = self._collection(data, probe_values['collectionId'])
+            previous = next(((entity, row) for entity in ENTITIES for row in data[entity]
+                             if row['id'] == probe_values['id']), None)
+            if previous is not None and legacy_hash is not None:
+                entity, row = previous
+                if (entity == 'journal' and row.get('collectionId') == collection['id']
+                        and (row.get('activity') or {}).get('requestHash') == legacy_hash):
+                    return {'journal': self._public('journal', row), 'collection': deepcopy(collection), 'replayed': True}
+            request = deepcopy(document)
+            if 'domain' not in request and 'domains' not in request:
+                # A replay of a newly recorded inherited activity keeps its
+                # original domains even if the collection was retagged later.
+                inherited = ((previous[1].get('activity') or {}).get('requestDomains', previous[1]['domains'])
+                             if previous is not None and previous[0] == 'journal' else collection['domains'])
+                request['domains'] = inherited
+            values, mode, target, supplied_duration, request_hash = self._activity_request(request)
+            if previous is not None:
+                entity, row = previous
+                if (entity == 'journal' and row.get('collectionId') == values['collectionId']
+                        and (row.get('activity') or {}).get('requestHash') == request_hash):
+                    return {'journal': self._public('journal', row), 'collection': deepcopy(collection), 'replayed': True}
+                raise ValidationError('活动 id 已存在且请求不同，请保留原 ID 核对，不覆盖旧记录。')
             before = self._activity_state(collection)
             updated = deepcopy(collection)
             duration = values['durationMinutes']
@@ -589,7 +640,8 @@ class Store:
             item_values = {key: value for key, value in values.items() if key not in {'created_at', 'updated_at'}}
             item_values['durationMinutes'] = duration
             journal = self._prepare_create('journal', item_values, require_id=True)
-            journal['activity'] = {'schema': 'atlas-activity-record/v1', 'mode': mode, 'durationBasis': basis,
+            journal['activity'] = {'schema': 'atlas-activity-record/v2', 'mode': mode, 'durationBasis': basis,
+                                   'requestDomains': deepcopy(values['domains']),
                                    'collectionTitle': collection['title'], 'requestHash': request_hash,
                                    'before': before, 'after': after, 'collectionUpdatedAt': updated['updated_at']}
             journal = validate_item('journal', journal)
@@ -642,6 +694,7 @@ class Store:
         self._entity(entity)
         if not isinstance(changes, dict):
             raise ValidationError("修改应为 JSON 对象。")
+        changes = input_taxonomy(changes, required=False)
         allowed = (COLLECTION_FIELDS if entity == "collection" else JOURNAL_FIELDS) - {"id", "created_at", "updated_at", "activity"}
         if set(changes) - allowed:
             raise ValidationError("未知或不可修改字段：" + ", ".join(sorted(set(changes) - allowed)))

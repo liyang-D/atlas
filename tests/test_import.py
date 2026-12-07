@@ -9,11 +9,11 @@ from core.store import Conflict, Store, ValidationError
 
 
 def task(title="一件事", **fields):
-    return {"id": str(uuid.uuid4()), "title": title, **fields}
+    return {"domains": ["日常"], "id": str(uuid.uuid4()), "title": title, **fields}
 
 
 def diary(**fields):
-    return {"id": str(uuid.uuid4()), "date": "2026-11-29", "text": "实际做过的事情", **fields}
+    return {"domains": ["日常"], "id": str(uuid.uuid4()), "date": "2026-11-29", "text": "实际做过的事情", **fields}
 
 
 def document(items, entity="collection"):
@@ -43,7 +43,7 @@ class ImportTests(unittest.TestCase):
         self.assertFalse((self.root / "data").exists())
 
     def test_atomic_batch_uses_one_replacement_and_one_backup(self):
-        first = self.store.add("collection", {"title": "原记录"}, self.store.snapshot()["revision"])
+        first = self.store.add("collection", {"domains": ["日常"], "title": "原记录"}, self.store.snapshot()["revision"])
         before = self.store.path.read_bytes()
         payload = document([task("甲"), task("乙")])
         with patch("core.store.os.replace", wraps=__import__("os").replace) as replace:
@@ -115,7 +115,7 @@ class ImportTests(unittest.TestCase):
     def test_stale_revision_fails_without_partial_write(self):
         payload = document([task()])
         preview = self.store.preview_import(payload)
-        first = self.store.add("collection", {"title": "别处新增"}, preview["revision"])
+        first = self.store.add("collection", {"domains": ["日常"], "title": "别处新增"}, preview["revision"])
         before = self.store.path.read_bytes()
         with self.assertRaises(Conflict):
             self.store.import_batch(payload, preview["revision"])
@@ -171,7 +171,7 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(self.store.preview_import(invalid)["counts"]["error"], 3)
 
     def test_save_failure_keeps_original_and_cleans_temporary(self):
-        first = self.store.add("collection", {"title": "原记录"}, self.store.snapshot()["revision"])
+        first = self.store.add("collection", {"domains": ["日常"], "title": "原记录"}, self.store.snapshot()["revision"])
         before = self.store.path.read_bytes()
         with patch("core.store.os.replace", side_effect=OSError("test failure")):
             with self.assertRaises(OSError):

@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from .store import Conflict, Store, ValidationError, date_value, decode_json, digest, now
 from .views import journal_view
+from .taxonomy import item_domains
 from .settings import load_config
 
 
@@ -92,27 +93,38 @@ def review_summary(store, sources, period="week", anchor=None):
 
     first, last = date.fromisoformat(start), date.fromisoformat(end)
     days = [{"date": (first + timedelta(days=offset)).isoformat(), "count": 0,
-             "minutes": 0, "knownDurationCount": 0}
+             "minutes": 0, "knownDurationCount": 0, "domains": []}
             for offset in range((last - first).days + 1)]
     day_map = {item["date"]: item for item in days}
     domains = {}
     known_count, minutes = 0, 0
     for item in activities:
-        domain = item["domain"]
-        bucket = domains.setdefault(domain, {"domain": domain, "count": 0,
-                                             "minutes": 0, "knownDurationCount": 0})
+        selected = item_domains(item)
         day = day_map[_label_date(item["date"])]
-        bucket["count"] += 1
         day["count"] += 1
         duration = _minutes(item)
         if duration is not None:
             known_count += 1
             minutes += duration
-            bucket["minutes"] += duration
             day["minutes"] += duration
-            bucket["knownDurationCount"] += 1
             day["knownDurationCount"] += 1
+        day_domains = {bucket["domain"]: bucket for bucket in day["domains"]}
+        for domain in selected:
+            daily = day_domains.setdefault(domain, {"domain": domain, "count": 0, "minutes": 0, "knownDurationCount": 0})
+            daily["count"] += 1
+            if duration is not None:
+                daily["minutes"] += duration
+                daily["knownDurationCount"] += 1
+            day["domains"] = list(day_domains.values())
+            bucket = domains.setdefault(domain, {"domain": domain, "count": 0,
+                                                 "minutes": 0, "knownDurationCount": 0})
+            bucket["count"] += 1
+            if duration is not None:
+                bucket["minutes"] += duration
+                bucket["knownDurationCount"] += 1
 
+    for day in days:
+        day["domains"].sort(key=lambda bucket: (-bucket["minutes"], -bucket["count"], bucket["domain"]))
     collection = store.list("collection")["items"]
     completed = [item for item in collection if item["status"] == "completed"
                  and (label := _label_date(item.get("completed_at"))) is not None
@@ -127,7 +139,7 @@ def review_summary(store, sources, period="week", anchor=None):
         label = _label_date(record.get("dates", {}).get("recorded_on"))
         if kind == "reflection" and label is not None and start <= label <= end:
             related.append(record)
-    return {**bounds,
+    return {**bounds, "domainTimeAllocation": "overlap",
             "stats": {"activityCount": len(activities), "recordedMinutes": minutes,
                       "knownDurationCount": known_count,
                       "unknownDurationCount": len(activities) - known_count,

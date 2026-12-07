@@ -1,3 +1,4 @@
+process.env.TZ = 'Europe/London';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -22,24 +23,24 @@ const html = fs.readFileSync(new URL('../templates/index.html', import.meta.url)
 const templateIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
 const ids = new Map(), requests = [], documentListeners = {};
 const get = id => { assert.ok(templateIds.has(id), `template contains ${id}`); if (!ids.has(id)) ids.set(id, new Element()); return ids.get(id); };
-const base = { progress: {}, tags: [], links: [], sourceRefs: [], notes: '', reviewed: 'unknown' };
+const base = { domains:['reading'], progress: {}, tags: [], links: [], sourceRefs: [], notes: '', reviewed: 'unknown' };
 const collection = [
-  { ...base, id: 'a', title: '播客进行中', kind: '播客', status: 'in_progress', tags: ['文学', '历史'] },
+  { ...base, id: 'a', domains:['reading','arts'], title: '播客进行中', kind: '播客', status: 'in_progress', tags: ['文学', '历史'] },
   { ...base, id: 'b', title: '书籍待探索', kind: '书籍', status: 'wishlist', tags: ['文学', '历史'] },
-  { ...base, id: 'c', title: '书籍已完成', kind: '书籍', status: 'completed', tags: ['文学', '历史'] },
+  { ...base, id: 'c', domains:['research'], title: '书籍已完成', kind: '书籍', status: 'completed', tags: ['文学', '历史'] },
   { ...base, id: 'd', title: '电影待探索', kind: '电影', status: 'wishlist', tags: ['文学', '历史'] },
   { ...base, id: 'e', title: '缺少一个标签', kind: '书籍', status: 'wishlist', tags: ['文学'] },
 ];
 const journal = [
-  { ...base, id: 'j1', title: '音乐日记', date: '2026-11-29', domain: '音乐', tags: ['文学', '历史'] },
-  { ...base, id: 'j2', title: '技术日记', date: '2026-11-30', domain: '技术', tags: ['文学', '历史'] },
-  { ...base, id: 'j3', title: '阅读日记', date: '2026-11-30', domain: '阅读', tags: ['文学', '历史'] },
-  { ...base, id: 'j4', title: '缺少标签', date: '2026-11-30', domain: '技术', tags: ['文学'] },
+  { ...base, id: 'j1', title: '音乐日记', date: '2026-11-29', domains: ['music','language'], tags: ['文学', '历史'] },
+  { ...base, id: 'j2', title: '技术日记', date: '2026-11-30', domains: ['technology'], tags: ['文学', '历史'] },
+  { ...base, id: 'j3', title: '阅读日记', date: '2026-11-30', domains: ['reading'], tags: ['文学', '历史'] },
+  { ...base, id: 'j4', title: '缺少标签', date: '2026-11-30', domains: ['technology'], tags: ['文学'] },
 ];
 const sources = journal.map(item => ({ ...item, sourceRef: item.id, sourceId: 'fixture' }));
 const response = value => ({ ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(value)) });
 function filtered(items, query, fields) {
-  return items.filter(item => fields.every(field => !query.getAll(field).length || query.getAll(field).includes(item[field]))
+  return items.filter(item => fields.every(field => !query.getAll(field).length || query.getAll(field).some(value=>field==='domain'?(item.domains||[item.domain]).includes(value):value===item[field]))
     && query.getAll('tag').every(tag => item.tags.includes(tag))
     && (!query.get('q') || JSON.stringify(item).includes(query.get('q')))
     && (!query.get('date_from') || item.date >= query.get('date_from'))
@@ -50,8 +51,8 @@ const context = vm.createContext({ console, URLSearchParams, TextEncoder, Node: 
   window: { confirm: () => true, addEventListener() {} },
   fetch: async (path, options = {}) => {
     requests.push({ path, options });
-    if (path === '/api/taxonomy') return response({ kinds: ['播客', '书籍', '电影'], domains: ['音乐', '技术', '阅读'], tags: ['文学', '历史'] });
-    if (path.startsWith('/api/collection?')) return response({ items: filtered(collection, new URLSearchParams(path.split('?')[1]), ['status', 'kind']), revision: 'base' });
+    if (path === '/api/taxonomy') return response({ kinds: ['播客', '书籍', '电影'], domains: ['music', 'technology', 'reading'], tags: ['文学', '历史'] });
+    if (path.startsWith('/api/collection?')) return response({ items: filtered(collection, new URLSearchParams(path.split('?')[1]), ['status', 'kind', 'domain']), revision: 'base' });
     if (path.startsWith('/api/journal?')) return response({ items: filtered(journal, new URLSearchParams(path.split('?')[1]), ['domain']), revision: 'base' });
     if (path === '/api/sources') return response({ records: sources });
     return response({ items: [], revision: 'base' });
@@ -104,10 +105,10 @@ await clear('status'); await clear('kind');
 await choose('status', 'wishlist'); await choose('kind', '书籍');
 await unit.switchTab('journal');
 assert.equal(get('status-picker').open, false, 'switching tabs closes menus');
-get('domain-picker').open = true; await choose('domain', '音乐'); await choose('domain', '技术');
+get('domain-picker').open = true; await choose('domain', 'music'); await choose('domain', 'technology');
 await choose('tags', '文学'); await choose('tags', '历史');
 assert.equal(get('domain-picker').open, true); assert.deepEqual(shown(), ['j1', 'j2']);
-assert.deepEqual(query('journal').getAll('domain').sort(), ['技术', '音乐']);
+assert.deepEqual(query('journal').getAll('domain').sort(), ['music', 'technology']);
 unit.filters.journal.q = '日记'; unit.filters.journal.date_from = '2026-11-29'; unit.filters.journal.date_to = '2026-11-30'; await unit.load();
 for (const key of ['q', 'date_from', 'date_to']) assert.equal(query('journal').getAll(key).length, 1, `${key} is a scalar`);
 await unit.switchTab('collection'); assert.deepEqual(shown(), ['b', 'e']);
@@ -116,3 +117,9 @@ assert.equal(inputs('status').find(input => input.value === 'wishlist').checked,
 await unit.switchTab('journal'); assert.deepEqual(shown(), ['j1', 'j2']); assert.equal(get('domain-filter-summary-text').textContent, '2 个已选');
 const beforeUnavailable=requests.length;await unit.switchTab('sources');assert.equal(unit.state.tab,'journal');assert.equal(requests.length,beforeUnavailable,'an unavailable page cannot activate or fetch data');
 console.log('Atlas multi-filter UI passed: OR fields, AND tags, repeated parameters, open menus, clearing, tab retention and legacy strings.');
+
+await unit.switchTab('collection');
+Object.assign(unit.filters.collection,{status:[],kind:[],domain:['arts','research'],tags:['文学','历史'],q:''});await unit.load();
+assert.deepEqual(shown(),['a','c'],'collection domains are OR across each item domain, selected tags stay AND');
+assert.deepEqual(query('collection').getAll('domain').sort(),['arts','research']);
+unit.filters.collection.tags.push('不存在');await unit.load();assert.deepEqual(shown(),[]);

@@ -28,6 +28,7 @@ class PinyinSearchTests(unittest.TestCase):
         self.config.write_text('{"sources": []}', encoding="utf-8")
 
     def add(self, entity="collection", **item):
+        if "domain" not in item: item.setdefault("domains", ["日常"])
         return self.store.add(entity, item, self.store.snapshot()["revision"])["item"]
 
     def files(self):
@@ -68,9 +69,9 @@ class PinyinSearchTests(unittest.TestCase):
     def test_note_title_body_tags_and_time_sort_use_the_same_matcher(self):
         store = NotesStore(self.root, data_dir=self.root / "notes")
         with patch("core.notes.now", return_value="2026-11-30T12:00:00.000000Z"):
-            a = store.add({"title": "红楼梦 Podcast", "content": "閱讀想法", "tags": ["电影", "文学"]}, store.list()["revision"])["item"]
+            a = store.add({"domains": ["日常"], "title": "红楼梦 Podcast", "content": "閱讀想法", "tags": ["电影", "文学"]}, store.list()["revision"])["item"]
         with patch("core.notes.now", return_value="2026-12-01T12:00:00.000000Z"):
-            b = store.add({"title": "另一个想法", "content": "紅樓夢：舞臺", "tags": ["电影"]}, store.list()["revision"])["item"]
+            b = store.add({"domains": ["日常"], "title": "另一个想法", "content": "紅樓夢：舞臺", "tags": ["电影"]}, store.list()["revision"])["item"]
         before = self.files()
         for query in ("hongloumeng", "hlm", "dianying", "dy"):
             self.assertEqual([b["id"], a["id"]], [item["id"] for item in store.list(q=query)["items"]])

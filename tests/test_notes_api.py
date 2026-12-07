@@ -71,7 +71,7 @@ class NotesAPITests(unittest.TestCase):
         revision = self.notes()['revision']
         status, value, _ = self.request('POST', '/api/notes', {
             'revision': revision,
-            'item': {'title': title, 'content': content, 'tags': tags or []}})
+            'item': {"domains": ["日常"], 'title': title, 'content': content, 'tags': tags or []}})
         self.assertEqual(200, status, value)
         return value
 
@@ -88,7 +88,7 @@ class NotesAPITests(unittest.TestCase):
         content = '# 原文\n\n**强调**、中文 😀。\n\n<script>window.bad = true</script>\n'
         added = self.add(content=content, tags=['文学'])
         item = added['item']
-        self.assertEqual({'id', 'title', 'content', 'tags', 'updated_at'}, set(item))
+        self.assertEqual({'id', 'title', 'content', 'domains', 'tags', 'updated_at'}, set(item))
         self.assertEqual(str(uuid.UUID(item['id'])), item['id'])
         self.assertEqual(content, item['content'])
         self.assertTrue((self.data / 'notes.json').is_file())
@@ -126,26 +126,26 @@ class NotesAPITests(unittest.TestCase):
         self.assertEqual('原始标题', self.request('GET', '/api/notes/' + note_id)[1]['item']['title'])
         self.assertEqual(second['revision'], self.notes()['revision'])
         status, _, _ = self.request('POST', '/api/notes', {
-            'revision': first['revision'], 'item': {'title': '过时的新增', 'content': '', 'tags': []}})
+            'revision': first['revision'], 'item': {"domains": ["日常"], 'title': '过时的新增', 'content': '', 'tags': []}})
         self.assertEqual(409, status)
         self.assertEqual(2, len(self.notes()['items']))
 
     def test_search_tag_and_time_order_follow_the_public_contract(self):
-        one = self.add(title='先写的便签', content='关于一个电台的想法', tags=['文学', '音乐'])['item']
+        one = self.add(title='先写的便签', content='关于一个电台的想法', tags=['文学', '聆听'])['item']
         two = self.add(title='后写的便签', content='另一段随笔', tags=['文学'])['item']
         self.assertEqual([two['id'], one['id']], [v['id'] for v in self.notes()['items']])
         self.assertEqual([one['id'], two['id']], [v['id'] for v in self.notes('?order=asc')['items']])
-        query = '?' + urlencode([('tag', '文学'), ('tag', '音乐')])
+        query = '?' + urlencode([('tag', '文学'), ('tag', '聆听')])
         self.assertEqual([one['id']], [v['id'] for v in self.notes(query)['items']])
         self.assertEqual([one['id']], [v['id'] for v in self.notes('?' + urlencode({'q': '电台'}))['items']])
         self.assertEqual(400, self.request('GET', '/api/notes?order=sideways')[0])
 
     def test_taxonomy_is_shared_but_records_revisions_and_review_statistics_are_independent(self):
         store = Store(PROJECT, data_dir=self.data)
-        collection = store.add('collection', {'title': '一个清单', 'tags': ['文学']},
+        collection = store.add('collection', {"domains": ["日常"], 'title': '一个清单', 'tags': ['文学']},
                                store.snapshot()['revision'])
         store.add('journal', {'title': '一条日记', 'text': '独立记录', 'date': '2026-12-02',
-                              'domain': 'general', 'tags': ['日常']}, collection['revision'])
+                              'domain': 'general', 'tags': ['随笔']}, collection['revision'])
         reviews = ReviewStore(PROJECT, data_dir=self.data)
         reviews.save('week', '2026-12-02', '手写复盘', reviews.get('week', '2026-12-02')['revision'])
         before = {name: (self.data / name).read_bytes() for name in ['atlas.json', 'reviews.json']}
@@ -153,14 +153,14 @@ class NotesAPITests(unittest.TestCase):
         note = self.add(tags=['文学', '想法'])
         status, taxonomy, _ = self.request('GET', '/api/taxonomy')
         self.assertEqual(200, status)
-        self.assertEqual({'文学', '日常', '想法'}, set(taxonomy['tags']))
+        self.assertEqual({'文学', '随笔', '想法'}, set(taxonomy['tags']))
         for name, raw in before.items():
             self.assertEqual(raw, (self.data / name).read_bytes())
         self.assertEqual(1, len(self.request('GET', '/api/collection')[1]['items']))
         self.assertEqual(1, len(self.request('GET', '/api/journal')[1]['items']))
         self.assertEqual(stats_before, self.request('GET', '/api/review/summary?period=week&anchor=2026-12-02')[1])
         self.assertEqual([], self.request('GET', '/api/sources')[1]['records'])
-        changed = store.add('journal', {'title': '另一条日记', 'text': '新的独立记录', 'date': '2026-12-02',
+        changed = store.add('journal', {"domains": ["日常"], 'title': '另一条日记', 'text': '新的独立记录', 'date': '2026-12-02',
                                        'tags': ['新标签']}, store.snapshot()['revision'])
         self.assertTrue(changed['revision'])
         self.assertEqual(note['revision'], self.notes()['revision'],
@@ -173,7 +173,7 @@ class NotesAPITests(unittest.TestCase):
             {'name': 'First.md', 'text': '---\ntitle: 第一张\nid: ' + str(uuid.uuid4()) +
              '\ntags: [文学]\n---\n# 原始标题\n\n第一段 😀。'},
             {'name': 'Second.md', 'text': '# 第二张\n\n一个点子。'}]
-        status, result, _ = self.request('POST', '/api/notes/import', {'revision': initial, 'files': files})
+        status, result, _ = self.request('POST', '/api/notes/import', {"domains": ["日常"], 'revision': initial, 'files': files})
         self.assertEqual(200, status, result)
         current = self.notes()
         self.assertEqual(2, len(current['items']))
@@ -185,7 +185,7 @@ class NotesAPITests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertIn('text/markdown', mime)
         self.assertIn('第一段 😀。', exported.decode())
-        status, again, _ = self.request('POST', '/api/notes/import', {
+        status, again, _ = self.request('POST', '/api/notes/import', {"domains": ["日常"],
             'revision': current['revision'], 'files': [{'name': 'Roundtrip.md', 'text': exported.decode()}]})
         self.assertEqual(200, status, again)
         self.assertEqual(2, len(self.notes()['items']))
@@ -193,7 +193,7 @@ class NotesAPITests(unittest.TestCase):
         for bad in [
                 [{'name': 'Good.md', 'text': '# 原本可以导入'}, {'name': 'Bad.md', 'text': 17}],
                 [{'name': 'n.md', 'text': 'x'}] * 51]:
-            status, _, _ = self.request('POST', '/api/notes/import', {
+            status, _, _ = self.request('POST', '/api/notes/import', {"domains": ["日常"],
                 'revision': self.notes()['revision'], 'files': bad})
             self.assertEqual(400, status)
             self.assertEqual(before, (self.data / 'notes.json').read_bytes())
@@ -219,7 +219,7 @@ class NotesAPITests(unittest.TestCase):
                 [{'name': 'TooLong.md', 'text': 'x' * 100_001}],
                 [{'name': str(index) + '.md', 'text': '中' * 90_000} for index in range(4)],
                 [{'name': 'Plain.md', 'text': '# 可以导入'}, {'name': 'Unsupported.pdf', 'text': '不能导入'}]]:
-            status, _, _ = self.request('POST', '/api/notes/import', {
+            status, _, _ = self.request('POST', '/api/notes/import', {"domains": ["日常"],
                 'revision': self.notes()['revision'], 'files': files})
             self.assertEqual(400, status)
             self.assertEqual(before, (self.data / 'notes.json').read_bytes())
@@ -228,7 +228,7 @@ class NotesAPITests(unittest.TestCase):
         note = self.add()
         before = (self.data / 'notes.json').read_bytes()
         for changes in [
-                {'collectionId': str(uuid.uuid4())}, {'domain': 'reading'}, {'date': '2026-12-02'},
+                {'collectionId': str(uuid.uuid4())}, {'domains': []}, {'date': '2026-12-02'},
                 {'updated_at': '2020-01-01T00:00:00Z'}, {'content': 17}, {'tags': '文学'},
                 {'title': 'x', 'unknown': True}]:
             status, _, _ = self.request('PATCH', '/api/notes/' + note['item']['id'], {

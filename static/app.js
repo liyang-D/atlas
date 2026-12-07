@@ -21,6 +21,14 @@
     "分钟": "min",
     "秒": "sec",
     "日常": "General",
+    "语言": "Language",
+    "音乐": "Music",
+    "艺术": "Arts",
+    "技术": "Technology",
+    "研究": "Research",
+    "请选择至少一个领域。": "Choose at least one domain.",
+    "添加领域": "Add domains",
+    "领域可交叉，不相加": "Domains overlap; totals are not additive",
     "阅读": "Reading",
     "旅行": "Travel",
     "烹饪": "Cooking",
@@ -33,7 +41,7 @@
     "任一匹配": "Match any",
     "状态": "Status",
     "类别": "Category",
-    "领域": "Domain",
+    "领域": "Domains",
     "标签": "Tags",
     "日记": "Journal",
     "清单": "Collections",
@@ -173,7 +181,7 @@
     "暂时不能导入，请重新校验。": "Cannot import yet. Validate again.",
     "确认后一次性新增；已存在的 ID 会跳过，不覆盖原记录。": "Import adds all new items together. Existing IDs are skipped without overwriting.",
     "JSON 不能超过 1 MB。": "JSON must be 1 MB or smaller.",
-    "请使用 atlas-import/v1 格式。": "Use the atlas-import/v1 format.",
+    "请使用 atlas-import/v2 格式。": "Use the atlas-import/v2 format.",
     "对应": "matching",
     "items 需要包含 1–500 条记录。": "items must contain 1–500 entries.",
     "记录已在别处修改，输入内容已保留。请重新校验并预览后再导入。": "The records changed elsewhere. Your input is preserved. Validate and preview again before importing.",
@@ -236,10 +244,10 @@
   const batch = { open: false, entity: null, preview: null, document: null, sequence: 0, reading: false, previewing: false, saving: false };
   let reviewChartFingerprint = '', reviewOutputFingerprint = '', reviewRollback = null;
   const reviewGeometry = new Map();
-  const domainNames = { general: '日常', learning: '学习', reading: '阅读', travel: '旅行', cooking: '烹饪', other: '其他' };
+  const domainNames = { general: '日常', technology: '技术', reading: '阅读', research: '研究', music: '音乐', language: '语言', arts: '艺术' };
   const activityNames = { listen: t('聆听'), read: t('阅读'), practice: t('练习'), study: t('学习'), external: t('外部活动') };
   const scopeNames = {};
-  const filters = { collection: { q: '', status: [], kind: [], tags: [], favourite: false }, journal: { q: '', domain: [], tags: [], date_from: '', date_to: '' } };
+  const filters = { collection: { q: '', status: [], kind: [], domain: [], tags: [], favourite: false }, journal: { q: '', domain: [], tags: [], date_from: '', date_to: '' } };
   let sessionPromise;
   let searchTimer;
   const pickerOptionsSignatures = {};
@@ -252,11 +260,11 @@
     for (const [id, multiple, suggestions] of [
       ['item-tags', true, () => state.taxonomy.tags],
       ['collection-kind', false, () => state.taxonomy.kinds],
-      ['journal-domain', false, () => unique(state.taxonomy.domains.map(domainLabel))],
-    ]) tagInputs.set(id, window.SharedTagInput.attach($(id), { multiple, suggestions, locale: window.AtlasI18n?.language || 'zh', placeholder: multiple ? t('添加标签') : '' }));
+      ['item-domains', true, () => unique(state.taxonomy.domains.map(domainLabel))],
+    ]) tagInputs.set(id, window.SharedTagInput.attach($(id), { multiple, suggestions, locale: window.AtlasI18n?.language || 'zh', placeholder: id === 'item-domains' ? t('添加领域') : multiple ? t('添加标签') : '' }));
   }
-  function setTagValues(id, value) { const input = tagInputs.get(id); if (input) input.setValues(value); else $(id).value = Array.isArray(value) ? value.join(', ') : value; }
-  function activeTagInputs() { return ['item-tags', state.tab === 'journal' ? 'journal-domain' : 'collection-kind'].map(id => tagInputs.get(id)).filter(Boolean); }
+  function setTagValues(id, value) { if (id === 'item-domains' && Array.isArray(value)) value = value.map(domainLabel); const input = tagInputs.get(id); if (input) input.setValues(value); else $(id).value = Array.isArray(value) ? value.join(', ') : value; }
+  function activeTagInputs() { return ['item-tags', 'item-domains', ...(state.tab === 'collection' ? ['collection-kind'] : [])].map(id => tagInputs.get(id)).filter(Boolean); }
 
   let journalReferences = null, journalReferenceHost = null;
   function referenceBusy() { return !!journalReferences?.busy(); }
@@ -283,13 +291,14 @@
           finally { clearTimeout(timer); }
         },
         onChange: () => taxonomy(),
+        domainPill, domainLabel, canonicalDomain,
         openLink,
         openJournal: async item => {
           await notesBoard.flush();
           if (!notesBoard.dirty() && !notesBoard.busy()) await openLinkedRecord('journal', item.id);
         },
       });
-      notesBoard.setTags(state.taxonomy.tags);
+      notesBoard.setTags(state.taxonomy.tags); notesBoard.setDomains?.(state.taxonomy.domains);
     }
     return notesBoard;
   }
@@ -343,19 +352,20 @@
     if (/art|exhibition|展览|美术/.test(kind)) return ['🖼', 'art'];
     return ['✦', 'other'];
   }
-  function domainLabel(value) { return Object.prototype.hasOwnProperty.call(domainNames, value) ? t(domainNames[value]) : value || ''; }
+  function canonicalDomain(value) { const name = String(value || '').trim(), lower = name.toLowerCase(); return state.taxonomy.domainAliases?.[name] || state.taxonomy.domainAliases?.[lower] || ({memory:'language','词汇学习':'language',tech:'technology',art:'arts'})[lower] || (Object.hasOwn(domainNames, lower) ? lower : Object.entries(domainNames).find(([, label]) => label === name)?.[0]) || name; }
+  function recordDomains(item) { return [...new Set((Array.isArray(item?.domains) ? item.domains : item?.domain ? [item.domain] : []).map(canonicalDomain).filter(Boolean))]; }
+  function domainLabel(value) { const name = canonicalDomain(value); return Object.hasOwn(domainNames, name) ? t(domainNames[name]) : name; }
   function domainTone(value) {
-    const name = String(domainNames[value] || value || '其他').trim().normalize('NFC');
-    const fixed = { 技术: 0, 音乐: 1, 阅读: 2, 学习: 3, 旅行: 4, 烹饪: 5, 日常: 6, 艺术: 7, 其他: 8 };
+    const name = canonicalDomain(value || 'other').normalize('NFC');
+    const fixed = { technology: 0, music: 1, reading: 2, language: 3, learning: 3, travel: 4, cooking: 5, general: 6, arts: 7, other: 8 };
     if (Object.prototype.hasOwnProperty.call(fixed, name)) return `domain-tone-${fixed[name]}`;
     let hash = 2166136261;
     for (const char of name) hash = Math.imul(hash ^ char.codePointAt(0), 16777619) >>> 0;
     return `domain-tone-${hash % 9}`;
   }
-  function domainPill(value) { const [icon] = category(value); return textElement('span', `${icon} ${domainLabel(value) || t('其他')}`, `pill domain-pill ${domainTone(value)}`); }
+  function domainPill(value) { const icon = ({general:'✦',technology:'⌘',reading:'📚',research:'🔬',music:'🎵',language:'🗣',arts:'🖼'})[canonicalDomain(value)] || category(value)[0]; return textElement('span', `${icon} ${domainLabel(value) || t('其他')}`, `pill domain-pill ${domainTone(value)}`); }
   function tagLabel(value) { return activityNames[value] || scopeNames[value] || value; }
-  function editorDomain(value) { const original = state.baseItem?.domain; if (original && domainLabel(original) === value) return original; return Object.keys(domainNames).find(key => domainLabel(key) === value) || value; }
-  function categoryPill(kind) { const [icon, colour] = category(kind); return textElement('span', `${icon} ${domainLabel(kind) || t('其他')}`, `pill kind-${colour}`); }
+  function categoryPill(kind) { const [icon, colour] = category(kind); return textElement('span', `${icon} ${kind || t('其他')}`, `pill kind-${colour}`); }
   function statusPill(status) { const [icon, label] = statuses[status] || ['○', status || t('待探索')]; return textElement('span', `${icon} ${label}`, `pill status-${status || 'wishlist'}`); }
   function dateLabel(value) { return value ? String(value).slice(0, 10) : ''; }
   function collectionDateLabel(value) {
@@ -400,8 +410,8 @@
     return data[state.tab].items.find(item => item.id === state.selection);
   }
   function formValues() {
-    const common = { tags: splitList($('item-tags').value), links: parseLinks($('item-links').value), sourceRefs: state.baseItem?.sourceRefs || [] };
-    if (state.tab === 'journal') return { date: $('journal-date').value, title: $('journal-title').value, text: $('journal-text').value, domain: editorDomain($('journal-domain').value.trim()), durationMinutes: $('journal-duration').value === '' ? null : Number($('journal-duration').value), ...common };
+    const common = { domains: [...new Set(splitList($('item-domains').value).map(canonicalDomain))], tags: splitList($('item-tags').value), links: parseLinks($('item-links').value), sourceRefs: state.baseItem?.sourceRefs || [] };
+    if (state.tab === 'journal') return { date: $('journal-date').value, title: $('journal-title').value, text: $('journal-text').value, durationMinutes: $('journal-duration').value === '' ? null : Number($('journal-duration').value), ...common };
     const current = $('progress-current').value;
     const total = $('progress-total').value;
     return { title: $('collection-title').value.trim(), kind: $('collection-kind').value.trim(), status: $('collection-status').value, progress: { current: current === '' ? null : Number(current), total: total === '' ? null : Number(total), unit: $('progress-unit').value, label: $('progress-label').value.trim() || null }, scope: $('collection-scope').value, completed_at: $('collection-completed').value || null, reviewed: $('collection-reviewed').value, favourite: $('collection-favourite').checked, notes: $('collection-notes').value, ...common };
@@ -418,7 +428,8 @@
   function fillDatalist(element, values) { const fragment = document.createDocumentFragment(); for (const value of values) { const option = document.createElement('option'); option.value = value; fragment.append(option); } element.replaceChildren(fragment); }
   function unique(values) { return [...new Set(values.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b))); }
   function filterValues(value) { return [...new Set((Array.isArray(value) ? value : [value]).filter(item => typeof item === 'string' && item))]; }
-  function matchesAny(value, chosen) { const values = filterValues(chosen); return !values.length || values.includes(value); }
+  function matchesAny(value, chosen) { const values = filterValues(chosen); return !values.length || (Array.isArray(value) ? value.some(item => values.includes(item)) : values.includes(value)); }
+  function matchesDomains(item, chosen) { return matchesAny(recordDomains(item), filterValues(chosen).map(canonicalDomain)); }
   function matchesTags(item, tags) { return filterValues(tags).every(tag => (item.tags || []).includes(tag)); }
   function searchMatches(text, query) { return window.SharedSearch ? window.SharedSearch.matches(text, query) : String(text).toLowerCase().includes(String(query).toLowerCase()); }
   function pickerFilter(field) { return ['status', 'kind'].includes(field) ? filters.collection : filters[state.tab]; }
@@ -447,10 +458,9 @@
   function renderFilterPickers() {
     renderFilterPicker('status', Object.keys(statuses), t('状态'), statusPill);
     renderFilterPicker('kind', unique([...state.taxonomy.kinds, ...data.collection.items.map(item => item.kind)]), t('类别'), categoryPill);
-    if (state.tab !== 'collection') {
-      const domains = unique([...state.taxonomy.domains, ...data.journal.items.map(item => item.domain)]);
-      renderFilterPicker('domain', domains, t('领域'), domainPill);
-    }
+    const domainItems = data[state.tab]?.items || [];
+    const domains = unique([...state.taxonomy.domains.map(canonicalDomain), ...domainItems.flatMap(recordDomains)]);
+    renderFilterPicker('domain', domains, t('领域'), domainPill);
     renderFilterPicker('tags', unique([...state.taxonomy.tags, ...data.collection.items.flatMap(item => item.tags || []), ...data.journal.items.flatMap(item => item.tags || [])]), t('标签'), value => textElement('span', tagLabel(value)));
   }
   function applyPickerFilter() { renderFilterPickers(); load(); }
@@ -505,7 +515,7 @@
     const filter = filters[state.tab];
     $('search').value = filter.q;
     $('collection-filters').hidden = state.tab !== 'collection';
-    $('domain-filter-wrap').hidden = state.tab === 'collection';
+    $('domain-filter-wrap').hidden = false;
     $('favourite-filter-wrap').hidden = state.tab !== 'collection';
     $('journal-date-wrap').hidden = state.tab !== 'journal';
     $('journal-date-from').value = filters.journal.date_from; $('journal-date-to').value = filters.journal.date_to; updateJournalDates();
@@ -544,8 +554,8 @@
   }
   function visibleItems() {
     if (['review', 'notes'].includes(state.tab)) return [];
-    if (state.tab === 'collection') return data.collection.items.filter(item => matchesAny(item.status, filters.collection.status) && matchesAny(item.kind, filters.collection.kind) && (!filters.collection.favourite || item.favourite) && matchesTags(item, filters.collection.tags)).sort(compareCollectionItems);
-    if (state.tab === 'journal') return data.journal.items.filter(item => matchesAny(item.domain, filters.journal.domain) && matchesTags(item, filters.journal.tags)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    if (state.tab === 'collection') return data.collection.items.filter(item => matchesAny(item.status, filters.collection.status) && matchesDomains(item, filters.collection.domain) && matchesAny(item.kind, filters.collection.kind) && (!filters.collection.favourite || item.favourite) && matchesTags(item, filters.collection.tags)).sort(compareCollectionItems);
+    if (state.tab === 'journal') return data.journal.items.filter(item => matchesDomains(item, filters.journal.domain) && matchesTags(item, filters.journal.tags)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')));
     return [];
   }
   function renderList() {
@@ -565,8 +575,8 @@
       const title = item.title || (state.tab === 'journal' ? String(item.text || '').split('\n')[0].slice(0, 45) || activityNames[item.activity] || item.activity || t('记录') : t('未命名'));
       button.append(textElement('span', title, 'item-title'));
       const meta = document.createElement('span'); meta.className = 'item-meta';
-      if (state.tab === 'collection') { meta.append(statusPill(item.status)); if (item.kind) meta.append(categoryPill(item.kind)); }
-      else { meta.append(textElement('span', dateLabel(item.date))); if (item.domain) meta.append(domainPill(item.domain)); if (item.readonly) meta.append(textElement('span', t('来源活动'), 'pill')); }
+      if (state.tab === 'collection') { for (const domain of recordDomains(item)) meta.append(domainPill(domain)); meta.append(statusPill(item.status)); if (item.kind) meta.append(categoryPill(item.kind)); }
+      else { meta.append(textElement('span', dateLabel(item.date))); for (const domain of recordDomains(item)) meta.append(domainPill(domain)); if (item.readonly) meta.append(textElement('span', t('来源活动'), 'pill')); }
       button.append(meta);
       const excerpt = state.tab === 'collection' ? progressLabel(item) || item.notes : state.tab === 'journal' ? [durationLabel(item), item.text].filter(Boolean).join(' · ') : item.summary;
       if (excerpt) button.append(textElement('span', excerpt, 'item-excerpt'));
@@ -587,8 +597,9 @@
     button.disabled = state.busy; button.setAttribute('aria-label', `${item.favourite ? t('取消收藏') : t('收藏')}${isEnglish() ? ': ' : '：'}${item.title}`); button.setAttribute('aria-pressed', String(!!item.favourite));
     button.addEventListener('click', () => quickChange(item, { favourite: !item.favourite })); return button;
   }
-  function collectionTags(item) {
+  function collectionTags(item, includeDomains = false) {
     const tags = document.createElement('span'); tags.className = 'collection-tags';
+    if (includeDomains) for (const domain of recordDomains(item)) tags.append(domainPill(domain));
     for (const tag of (item.tags || []).slice(0, 3)) tags.append(textElement('span', tagLabel(tag), 'collection-tag'));
     if ((item.tags || []).length > 3) { const more = textElement('span', `+${item.tags.length - 3}`, 'collection-tag'); more.title = item.tags.slice(3).join(isEnglish() ? ', ' : '、'); tags.append(more); }
     return tags;
@@ -608,14 +619,14 @@
   function collectionEntry(item, layout) {
     const row = document.createElement('article'); row.className = `collection-entry collection-${layout}-entry collection-status-${item.status}`; row.dataset.id = item.id; row.setAttribute('role', 'listitem');
     const button = document.createElement('button'); button.type = 'button'; button.className = 'collection-open'; button.setAttribute('aria-label', t("查看：{x0}", {x0: item.title}));
-    const heading = textElement('span', '', 'collection-entry-heading'); heading.append(textElement('span', item.title, 'collection-entry-title'), collectionTags(item));
+    const heading = textElement('span', '', 'collection-entry-heading'); heading.append(textElement('span', item.title, 'collection-entry-title'), collectionTags(item, true));
     if (layout === 'list') {
       const kind = document.createElement('span'); kind.className = 'collection-list-kind'; if (item.kind) kind.append(categoryPill(item.kind));
       const status = document.createElement('span'); status.className = 'collection-list-status'; status.append(statusPill(item.status));
       button.append(heading, kind, status, collectionProgress(item), textElement('span', collectionDateLabel(item.created_at), 'collection-list-date'));
     } else {
       const meta = document.createElement('span'); meta.className = 'collection-entry-meta'; meta.append(statusPill(item.status)); if (item.kind) meta.append(categoryPill(item.kind));
-      button.append(textElement('span', item.title, 'collection-entry-title'), meta, collectionProgress(item), collectionTags(item));
+      button.append(textElement('span', item.title, 'collection-entry-title'), meta, collectionProgress(item), collectionTags(item, true));
       if (item.notes) button.append(textElement('span', item.notes, 'collection-entry-note'));
     }
     button.addEventListener('click', () => selectItem(item.id)); row.append(button, collectionFavourite(item)); return row;
@@ -668,7 +679,7 @@
     state.collectionView = view; returnToCollection({ guard: false, animate: !!changed });
   }
   async function taxonomy() {
-    try { const result = await api('/api/taxonomy'); state.taxonomy = { kinds: result.kinds || [], tags: result.tags || [], domains: result.domains || [] }; fillDatalist($('kind-suggestions'), state.taxonomy.kinds); fillDatalist($('domain-suggestions'), state.taxonomy.domains.map(domainLabel)); fillDatalist($('tag-suggestions'), state.taxonomy.tags); for (const input of tagInputs.values()) input.refreshSuggestions(); notesBoard?.setTags(state.taxonomy.tags); } catch (_) { /* Existing entries remain available. */ }
+    try { const result = await api('/api/taxonomy'); state.taxonomy = { kinds: result.kinds || [], tags: result.tags || [], domains: unique((result.domains || []).map(canonicalDomain)), domainAliases: result.domainAliases || {}, tagAliases: result.tagAliases || {} }; fillDatalist($('kind-suggestions'), state.taxonomy.kinds); fillDatalist($('domain-suggestions'), state.taxonomy.domains.map(domainLabel)); fillDatalist($('tag-suggestions'), state.taxonomy.tags); for (const input of tagInputs.values()) input.refreshSuggestions(); notesBoard?.setTags(state.taxonomy.tags); notesBoard?.setDomains?.(state.taxonomy.domains); } catch (_) { /* Existing entries remain available. */ }
   }
   async function load({ initial = false } = {}) {
     if (state.tab === 'notes') { await noteController()?.refresh(); return; }
@@ -797,14 +808,14 @@
     if (!item) { $('empty-label').textContent = t('选择一个条目'); return; }
     $('detail-title').textContent = item.title || (state.tab === 'journal' ? activityNames[item.activity] || item.activity || t('记录') : t('未命名'));
     if (state.tab === 'collection') $('detail-eyebrow').replaceChildren(...(item.kind ? [categoryPill(item.kind)] : []));
-    else $('detail-eyebrow').textContent = state.tab === 'journal' ? item.readonly ? t('↗ 外部活动') : dateLabel(item.date) : domainLabel(item.domain) || '';
+    else $('detail-eyebrow').textContent = state.tab === 'journal' ? item.readonly ? t('↗ 外部活动') : dateLabel(item.date) : recordDomains(item).map(domainLabel).join(' · ');
     $('detail-favourite').hidden = state.tab !== 'collection';
     $('detail-delete').hidden = !!item.readonly; $('detail-edit').hidden = !!item.readonly;
     for (const id of ['detail-favourite', 'detail-delete', 'detail-edit']) $(id).disabled = state.busy;
     $('detail-favourite').textContent = item.favourite ? '★' : '☆'; $('detail-favourite').setAttribute('aria-pressed', String(!!item.favourite)); $('detail-favourite').setAttribute('aria-label', item.favourite ? t('取消收藏') : t('收藏'));
     const meta = document.createDocumentFragment();
-    if (state.tab === 'collection') meta.append(statusPill(item.status));
-    else if (state.tab === 'journal') { meta.append(textElement('span', dateLabel(item.date))); if (durationLabel(item)) meta.append(textElement('span', durationLabel(item))); if (item.domain) meta.append(domainPill(item.domain)); }
+    if (state.tab === 'collection') { meta.append(statusPill(item.status)); for (const domain of recordDomains(item)) meta.append(domainPill(domain)); }
+    else if (state.tab === 'journal') { meta.append(textElement('span', dateLabel(item.date))); if (durationLabel(item)) meta.append(textElement('span', durationLabel(item))); for (const domain of recordDomains(item)) meta.append(domainPill(domain)); }
     appendTags(meta, item.tags); $('detail-meta').replaceChildren(meta);
     const body = document.createDocumentFragment(); let activitiesTarget = null;
     if (state.tab === 'collection') {
@@ -847,7 +858,7 @@
   }
   function fillForm(item = {}) {
     const isJournal = state.tab === 'journal'; $('collection-fields').hidden = isJournal; $('journal-fields').hidden = !isJournal;
-    if (isJournal) { $('journal-date').value = dateLabel(item.date) || today(); $('journal-title').value = item.title || ''; $('journal-text').value = item.text || ''; setTagValues('journal-domain', domainLabel(item.domain || 'general')); $('journal-duration').value = item.durationMinutes ?? ''; }
+    if (isJournal) { $('journal-date').value = dateLabel(item.date) || today(); $('journal-title').value = item.title || ''; $('journal-text').value = item.text || ''; $('journal-duration').value = item.durationMinutes ?? ''; }
     else {
       $('collection-title').value = item.title || ''; setTagValues('collection-kind', item.kind || t('其他')); $('collection-status').value = item.status || 'wishlist';
       const progress = item.progress || {}; $('progress-current').value = progress.current ?? ''; $('progress-total').value = progress.total ?? ''; $('progress-unit').value = progress.unit || 'episode'; $('progress-label').value = progress.label || '';
@@ -855,7 +866,7 @@
       $('collection-reviewed').value = item.reviewed || 'unknown'; $('collection-favourite').checked = !!item.favourite; $('collection-notes').value = item.notes || '';
       $('more-fields').open = false;
     }
-    setTagValues('item-tags', item.tags || []); $('item-links').value = linksText(item.links);
+    setTagValues('item-domains', recordDomains(item).length ? recordDomains(item) : item.id ? [] : filterValues(filters[state.tab]?.domain).map(canonicalDomain)); setTagValues('item-tags', item.tags || []); $('item-links').value = linksText(item.links);
     $('collection-title').required = !isJournal; $('journal-date').required = isJournal; $('journal-text').required = isJournal;
   }
   function updateEditStatus() {
@@ -864,7 +875,7 @@
     for (const input of $('editor-form').querySelectorAll('input,textarea,select')) {
       input.disabled = state.busy || !!input.closest('#collection-fields') && state.tab !== 'collection' || !!input.closest('#journal-fields') && state.tab !== 'journal';
     }
-    for (const [id, input] of tagInputs) input.setDisabled(state.busy || id === 'collection-kind' && state.tab !== 'collection' || id === 'journal-domain' && state.tab !== 'journal');
+    for (const [id, input] of tagInputs) input.setDisabled(state.busy || id === 'collection-kind' && state.tab !== 'collection');
   }
   async function editItem(item = null, prefilling = false) {
     if (!canLeave() || item && item.readonly) return;
@@ -883,6 +894,7 @@
     for (const input of activeTagInputs()) input.flush();
     if (!$('editor-form').reportValidity()) return;
     const tab = state.tab; const values = formValues();
+    if (!values.domains.length) { message(t('请选择至少一个领域。'), true); const domainInput = tagInputs.get('item-domains'); if (domainInput) domainInput.focus(); else $('item-domains').focus(); return; }
     if (tab === 'collection' && (values.progress.current != null && (!Number.isFinite(values.progress.current) || values.progress.current < 0) || values.progress.total != null && (!Number.isFinite(values.progress.total) || values.progress.total < 0))) { message(t('请填写有效的进度。'), true); return; }
     ++state.loadSequence;
     state.busy = true; updateEditStatus();
@@ -1012,6 +1024,7 @@
     const domainValue = row => Math.max(0, Number(domainMinutes ? row.minutes : row.count) || 0);
     const domainMax = Math.max(1, ...(summary.domains || []).map(domainValue));
     $('review-domain-heading').textContent = domainMinutes ? t('领域用时') : t('领域记录');
+    $('review-domain-heading').title = t('领域可交叉，不相加');
     for (const row of summary.domains || []) {
       const block = document.createElement('div'); block.className = `review-domain-row ${domainTone(row.domain)}`;
       const title = document.createElement('div'); title.className = 'review-domain-label'; title.append(textElement('span', domainLabel(row.domain), 'domain-swatch'), textElement('span', isEnglish() ? `${entryCount(row.count || 0)} · ${row.knownDurationCount ? reviewMinutes(row.minutes) : t('用时未记录')}` : t("{x0} 条 · {x1}", {x0: row.count || 0, x1: row.knownDurationCount ? reviewMinutes(row.minutes) : t('用时未记录')})));
@@ -1019,24 +1032,28 @@
     }
     if (!(summary.domains || []).length) domains.append(textElement('p', t('本期没有记录'), 'review-empty'));
     $('review-domains').replaceChildren(domains); retainReviewGeometry('review-domains');
-    const fingerprint = JSON.stringify([chart.start, chart.end, chart.days, chart.activities, chart.stats?.unknownDurationCount]);
+    const fingerprint = JSON.stringify([chart.start, chart.end, chart.days, chart.activities, chart.domainTimeAllocation, chart.stats?.unknownDurationCount]);
     if (fingerprint === reviewChartFingerprint && $('review-trend').children.length === rows.length && $('review-calendar').children.length >= rows.length + 7) { syncReviewDaySelection(); return; }
     const trend = document.createDocumentFragment(), calendar = document.createDocumentFragment();
     const dayDomains = new Map();
     for (const item of chart.activities || []) {
-      const groups = dayDomains.get(item.date) || new Map(), domain = item.domain || 'other';
-      const group = groups.get(domain) || { count: 0, minutes: 0, known: 0 };
-      group.count += 1;
-      const minutes = activityMinutes(item);
-      if (minutes !== null) { group.minutes += minutes; group.known += 1; }
-      groups.set(domain, group); dayDomains.set(item.date, groups);
+      const groups = dayDomains.get(item.date) || new Map(), assigned = recordDomains(item);
+      const itemDomains = assigned.length ? assigned : ['其他'], minutes = activityMinutes(item);
+      for (const domain of itemDomains) {
+        const group = groups.get(domain) || { count: 0, minutes: 0, known: 0 };
+        group.count += 1;
+        if (minutes !== null) { group.minutes += minutes; group.known += 1; }
+        groups.set(domain, group);
+      }
+      dayDomains.set(item.date, groups);
     }
+    for (const day of rows) if (Array.isArray(day.domains)) dayDomains.set(day.date, new Map(day.domains.map(row => [canonicalDomain(row.domain), {count:row.count || 0, minutes:Number(row.minutes) || 0, known:row.knownDurationCount || 0}])));
     for (const name of [t('一'), t('二'), t('三'), t('四'), t('五'), t('六'), t('日')]) calendar.append(textElement('span', name, 'review-weekday'));
     if (rows.length) { const offset = (new Date(`${rows[0].date}T12:00:00Z`).getUTCDay() + 6) % 7; for (let i = 0; i < offset; i++) calendar.append(textElement('span', '', 'review-calendar-gap')); }
     for (const day of rows) {
       const count = Number(day.count) || 0, selected = day.date === (review.period === 'day' ? review.anchor : review.selectedDay);
       const groups = [...(dayDomains.get(day.date) || new Map())].sort(([a], [b]) => domainLabel(a).localeCompare(domainLabel(b), 'zh-CN'));
-      const groupedCount = groups.reduce((sum, [, value]) => sum + value.count, 0);
+      const groupedCount = groups.reduce((sum, [, value]) => sum + value.count, 0), groupedMinutes = groups.reduce((sum, [, value]) => sum + Math.max(0, value.minutes), 0);
       if (count > groupedCount) groups.push(['other', { count: count - groupedCount, minutes: 0, known: 0 }]);
       const domainDescription = groups.map(([domain, value]) => isEnglish() ? `${domainLabel(domain)}: ${entryCount(value.count)}${value.known ? ` (${reviewMinutes(value.minutes)})` : ' (time not recorded)'}` : t("{x0} {x1} 条{x2}", {x0: domainLabel(domain), x1: value.count, x2: value.known ? `（${reviewMinutes(value.minutes)}）` : t('（用时未记录）')})).join(isEnglish() ? ', ' : '、');
       const label = isEnglish() ? `${day.date}: ${entryCount(count)}${day.knownDurationCount ? `, ${reviewMinutes(day.minutes)} recorded` : count ? ', time not recorded' : ''}${domainDescription ? `; ${domainDescription}` : ''}` : t("{x0}：{x1} 条记录{x2}{x3}", {x0: day.date, x1: count, x2: day.knownDurationCount ? t("，已记录 {x0}", {x0: reviewMinutes(day.minutes)}) : count ? t('，用时未记录') : '', x3: domainDescription ? `；${domainDescription}` : ''});
@@ -1044,7 +1061,7 @@
       const track = document.createElement('span'); track.className = 'review-trend-track'; const bar = document.createElement('span'); bar.className = 'review-trend-stack'; bar.style.height = `${peakMinutes > 0 ? Math.max(0, Number(day.minutes) || 0) / peakMinutes * 100 : 0}%`;
       const markers = document.createElement('span'); markers.className = 'review-calendar-markers'; markers.setAttribute('aria-hidden', 'true');
       for (const [domain, value] of groups) {
-        if (value.minutes > 0 && day.minutes > 0) { const segment = document.createElement('span'); segment.className = `review-trend-segment ${domainTone(domain)}`; segment.style.height = `${value.minutes / day.minutes * 100}%`; bar.append(segment); }
+        if (value.minutes > 0 && day.minutes > 0) { const segment = document.createElement('span'); segment.className = `review-trend-segment ${domainTone(domain)}`; segment.style.height = `${value.minutes / groupedMinutes * 100}%`; bar.append(segment); }
         const marker = document.createElement('span'); marker.className = domainTone(domain); marker.style.flexGrow = String(value.count); markers.append(marker);
       }
       track.append(bar); button.append(track, textElement('span', day.date.slice(8), 'review-trend-date')); button.title = label; button.addEventListener('click', event => {
@@ -1082,7 +1099,7 @@
   async function openReviewRecord(tab, item) {
     if (!canLeave()) return;
     if (tab === 'journal') Object.assign(filters.journal, { q: '', domain: [], tags: [], date_from: '', date_to: '' });
-    else if (tab === 'collection') Object.assign(filters.collection, { q: '', status: [], kind: [], tags: [], favourite: false });
+    else if (tab === 'collection') Object.assign(filters.collection, { q: '', status: [], kind: [], domain: [], tags: [], favourite: false });
     await switchTab(tab, { guard: false });
     if (state.tab !== tab) return;
     const key = item.id;
@@ -1090,14 +1107,14 @@
     else { state.selection = null; renderList(); renderDetail(); $('list-message').textContent = t('该记录暂不可用，可能已被修改或移除。'); }
   }
   function reviewRecord(item, tab, subtitle = '') {
-    const row = document.createElement('div'); row.className = `review-record${item.domain ? ` review-domain-record ${domainTone(item.domain)}` : ''}`;
+    const row = document.createElement('div'); row.className = `review-record${recordDomains(item).length ? ` review-domain-record ${domainTone(recordDomains(item)[0])}` : ''}`;
     const button = textElement('button', item.title || item.activity && activityNames[item.activity] || t('记录'), 'review-record-title'); button.type = 'button'; button.addEventListener('click', () => openReviewRecord(tab, item)); row.append(button);
     if (subtitle) row.append(textElement('span', subtitle, 'review-record-meta'));
     return row;
   }
   function renderReviewActivities() {
     const rows = (review.summary?.activities || []).filter(item => !review.selectedDay || item.date === review.selectedDay), fragment = document.createDocumentFragment();
-    for (const item of rows) fragment.append(reviewRecord(item, 'journal', [item.date, domainLabel(item.domain), durationLabel(item) || t('用时未记录')].filter(Boolean).join(' · ')));
+    for (const item of rows) fragment.append(reviewRecord(item, 'journal', [item.date, recordDomains(item).map(domainLabel).join(' / '), durationLabel(item) || t('用时未记录')].filter(Boolean).join(' · ')));
     if (!rows.length) fragment.append(textElement('p', review.selectedDay ? t('这一天没有记录') : t('本期没有记录'), 'review-empty'));
     $('review-activities').replaceChildren(fragment); $('review-activity-heading').textContent = review.selectedDay ? t("{x0} 的记录", {x0: review.selectedDay}) : t('本期记录');
     $('review-all-days').textContent = review.period === 'day' ? t('返回本周') : t('全部日期');
@@ -1202,8 +1219,8 @@
   }
   function importExample() {
     if (!batch.open || batch.saving || $('import-json').value.trim() && !window.confirm(t('用示例替换当前导入内容？'))) return;
-    const item = batch.entity === 'journal' ? { id: importUUID(), date: today(), title: t('日记标题'), text: t('请替换为实际发生的事情。'), domain: t('日常'), durationMinutes: null, tags: [], links: [] } : { id: importUUID(), title: t('待办事项名称'), kind: t('事项'), status: 'wishlist', notes: t('请替换为自己的待办事项。'), tags: [], links: [] };
-    $('import-json').value = JSON.stringify({ schema: 'atlas-import/v1', entity: batch.entity, items: [item] }, null, 2); $('import-file').value = ''; invalidateImport();
+    const item = batch.entity === 'journal' ? { id: importUUID(), date: today(), title: t('日记标题'), text: t('请替换为实际发生的事情。'), domains: ['日常'], durationMinutes: null, tags: [], links: [] } : { id: importUUID(), title: t('待办事项名称'), domains: ['日常'], kind: t('事项'), status: 'wishlist', notes: t('请替换为自己的待办事项。'), tags: [], links: [] };
+    $('import-json').value = JSON.stringify({ schema: 'atlas-import/v2', entity: batch.entity, items: [item] }, null, 2); $('import-file').value = ''; invalidateImport();
   }
   async function readImportFile(file) {
     if (!batch.open || batch.saving || !file) return;
@@ -1228,7 +1245,7 @@
       block.append(heading);
       if (row.status === 'error') for (const error of row.errors || []) block.append(textElement('p', errorText(error), 'import-row-error'));
       else {
-        const item = row.item || {}, meta = batch.entity === 'journal' ? [item.date, domainLabel(item.domain), durationLabel(item) || t('用时未记录')] : [statuses[item.status]?.[1], item.kind, progressLabel(item)];
+        const item = row.item || {}, meta = batch.entity === 'journal' ? [item.date, recordDomains(item).map(domainLabel).join(' / '), durationLabel(item) || t('用时未记录')] : [statuses[item.status]?.[1], item.kind, progressLabel(item)];
         block.append(textElement('p', meta.filter(Boolean).join(' · '), 'import-row-meta'));
         if (item.text || item.notes) block.append(textElement('p', item.text || item.notes, 'import-row-text'));
         const details = document.createElement('details'); details.append(textElement('summary', t('完整字段')), textElement('pre', JSON.stringify(item, null, 2))); block.append(details);
@@ -1248,7 +1265,7 @@
     try {
       if (new TextEncoder().encode(raw).length > 1_000_000) throw new Error(t('JSON 不能超过 1 MB。'));
       document = JSON.parse(raw);
-      if (!document || Array.isArray(document) || document.schema !== 'atlas-import/v1') throw new Error(t('请使用 atlas-import/v1 格式。'));
+      if (!document || Array.isArray(document) || !['atlas-import/v1','atlas-import/v2'].includes(document.schema)) throw new Error(t('请使用 atlas-import/v2 格式。'));
       if (document.entity !== entity) throw new Error(t("文件类型与当前页面不符，请在{x0}页面导入。", {x0: document.entity === 'collection' ? t('清单') : document.entity === 'journal' ? t('日记') : t('对应')}));
       if (!Array.isArray(document.items) || document.items.length < 1 || document.items.length > 500) throw new Error(t('items 需要包含 1–500 条记录。'));
     } catch (error) { importMessage(t("无法预览：{x0}", {x0: error.message}), true); return; }

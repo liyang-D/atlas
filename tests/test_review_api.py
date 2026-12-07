@@ -42,17 +42,18 @@ class IsolatedReviewFixture:
         self.store = Store(self.root, data_dir=self.data_dir)
 
     def add_journal(self, day, text='活动', **fields):
+        if 'domain' not in fields: fields.setdefault('domains', ['日常'])
         return self.store.add('journal', {'date': day, 'text': text, **fields},
                               self.store.snapshot()['revision'])['item']
 
     def mixed_journal(self):
-        tags = ['词汇', '随身听']
+        tags = ['词汇']
         selected = []
         for day in ('2026-11-22', '2026-11-23', '2026-11-29', '2026-11-30'):
             item = self.add_journal(day, '手写随身听', domain='memory', tags=tags)
             if day in ('2026-11-23', '2026-11-29'):
                 selected.append(item['id'])
-        self.add_journal('2026-11-25', '随身听但只有一个标签', domain='memory', tags=['词汇'])
+        self.add_journal('2026-11-25', '随身听但只有一个标签', domain='memory', tags=['独立专题'])
         self.add_journal('2026-11-25', '随身听但领域不同', domain='reading', tags=tags)
         self.add_journal('2026-11-25', '正文关键词不符', domain='memory', tags=tags)
         exports = self.root / 'exports'
@@ -72,7 +73,7 @@ class IsolatedReviewFixture:
     @staticmethod
     def date_query():
         return {'date_from': '2026-11-23', 'date_to': '2026-11-29',
-                'domain': 'memory', 'tag': ['词汇', '随身听']}
+                'domain': 'memory', 'tag': ['词汇']}
 
 
 class ReviewHTTPTests(IsolatedReviewFixture, unittest.TestCase):
@@ -244,7 +245,7 @@ class ReviewCLIAndViewTests(IsolatedReviewFixture, unittest.TestCase):
         manual, external = self.mixed_journal()
         original, source_original = self.store.path.read_bytes(), self.export.read_bytes()
         args = ('--entity', 'journal', 'list', '--date-from', '2026-11-23', '--date-to', '2026-11-29',
-                '--domain', 'memory', '--tag', '词汇', '--tag', '随身听')
+                '--domain', 'memory', '--tag', '词汇')
         code, own = self.cli(*args)
         self.assertEqual(0, code)
         self.assertEqual(3, len(own['items']))

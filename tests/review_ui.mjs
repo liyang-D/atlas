@@ -1,3 +1,4 @@
+process.env.TZ = 'Europe/London';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -36,12 +37,12 @@ const context=vm.createContext({console,URLSearchParams,Node:Element,HTMLInputEl
     return response({items:[],records:[],revision:'base'});
   }});
 const code=fs.readFileSync(new URL('../static/app.js',import.meta.url),'utf8');
-vm.runInContext(code.replace(/\}\)\(\);\s*$/,'globalThis.unit={state,filters,review,loadReview,changeReviewPeriod,saveReflection,switchTab,poll,shiftReviewAnchor,editorDomain,renderReview,domainTone};})();'),context);
+vm.runInContext(code.replace(/\}\)\(\);\s*$/,'globalThis.unit={state,filters,review,loadReview,changeReviewPeriod,saveReflection,switchTab,poll,shiftReviewAnchor,canonicalDomain,renderReview,domainTone};})();'),context);
 const settle=async()=>{for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));};
 await settle();
 assert.equal(context.unit.state.tab,'journal');
 await context.unit.switchTab('review');assert.equal(get('sidebar').hidden,true);assert.equal(get('review-panel').hidden,false);
-assert.equal(get('review-calendar').children.filter(child=>child.tagName==='BUTTON').length,7);assert.equal(get('review-trend').children.length,7);assert.equal(get('review-domains').children[0].children[0].children[0].textContent,'学习');
+assert.equal(get('review-calendar').children.filter(child=>child.tagName==='BUTTON').length,7);assert.equal(get('review-trend').children.length,7);assert.equal(get('review-domains').children[0].children[0].children[0].textContent,'learning');
 get('review-text').value='草稿';get('review-text').listeners.input();assert.equal(context.window.atlasHasUnsavedChanges(),true);
 confirm=false;await context.unit.changeReviewPeriod('day','2026-11-28');assert.equal(context.unit.review.period,'week');await context.unit.switchTab('journal');assert.equal(context.unit.state.tab,'review');
 const before=requests.length;await context.unit.poll();assert.equal(requests.length,before,'poll skips unsaved reflection');
@@ -53,10 +54,10 @@ confirm=true;hold=false;await context.unit.changeReviewPeriod('month','2026-12-0
 assert.equal(context.unit.review.period,'month');assert.equal(context.unit.shiftReviewAnchor('month','2027-01-31',1),'2027-02-28');
 await context.unit.switchTab('journal');get('journal-date-from').value='2026-11-01';get('journal-date-to').value='2026-11-30';get('journal-date-from').listeners.change();await settle();
 assert.match(requests.at(-1).path,/date_from=2026-11-01/);assert.match(requests.at(-1).path,/date_to=2026-11-30/);
-context.unit.state.baseItem={domain:'reading'};assert.equal(context.unit.editorDomain('阅读'),'reading');assert.equal(context.unit.editorDomain('NewDomain'),'NewDomain');
+context.unit.state.baseItem={domain:'reading'};assert.equal(context.unit.canonicalDomain('阅读'),'reading');assert.equal(context.unit.canonicalDomain('NewDomain'),'NewDomain');
 await context.unit.switchTab('journal');get('journal-date-from').value='2026-01-01';get('journal-date-to').value='2026-12-31';get('journal-date-from').listeners.change();await settle();
 const query=new URLSearchParams(requests.at(-1).path.split('?')[1]);assert.equal(query.get('date_from'),'2026-01-01');assert.equal(query.get('date_to'),'2026-12-31');
-context.unit.state.baseItem={domain:'learning'};assert.equal(context.unit.editorDomain('学习'),'learning');assert.equal(context.unit.editorDomain('My Team'),'My Team');
+context.unit.state.baseItem={domain:'memory'};assert.equal(context.unit.canonicalDomain('词汇学习'),'language');assert.equal(context.unit.canonicalDomain('My Team'),'My Team');
 await context.unit.switchTab('review');
 context.unit.review.summary.stats={activityCount:2,knownDurationCount:0,unknownDurationCount:2,domainCount:1,activeDays:1};context.unit.renderReview();
 assert.equal(get('review-stats').children[1].children[1].textContent,'未记录','unknown duration is never invented as zero');
@@ -82,8 +83,25 @@ assert.equal(unknown.children[0].children[0].style.height,'0%');assert.equal(unk
 assert.notEqual(segments[0].className,segments[1].className);
 const cell=get('review-calendar').children.find(row=>row.attributes['aria-label']?.startsWith('2026-11-25'));
 assert.equal(cell.children[1].children.length,2);assert.match(cell.attributes['aria-label'],/技术 1 条/);assert.match(cell.attributes['aria-label'],/音乐 1 条/);
-assert.equal(context.unit.domainTone('learning'),context.unit.domainTone('学习'));
+assert.equal(context.unit.canonicalDomain('学习'),'学习','custom domain labels are not translated into legacy IDs');assert.equal(context.unit.canonicalDomain('learning'),'learning');
 const custom=context.unit.domainTone('摄影');mixed.domains.reverse();context.unit.renderReview();assert.equal(context.unit.domainTone('摄影'),custom);
+// One hour assigned to two domains counts once in the day total. Each domain
+// retains the full hour, and coloured segments normalise inside the same bar.
+const overlap=summary('2026-11-25');overlap.domainTimeAllocation='overlap';
+overlap.stats={activityCount:1,knownDurationCount:1,recordedMinutes:60,domainCount:2,activeDays:1};
+overlap.activities=[{id:'cross',date:'2026-11-25',domains:['阅读','艺术'],durationMinutes:60}];
+overlap.domains=['阅读','艺术'].map(domain=>({domain,count:1,minutes:60,knownDurationCount:1}));
+overlap.days=[{date:'2026-11-25',count:1,minutes:60,knownDurationCount:1,domains:overlap.domains}];
+context.unit.review.summary=overlap;context.unit.renderReview();
+const overlapDay=get('review-trend').children.find(row=>row.dataset.reviewDate==='2026-11-25');
+assert.equal(overlapDay.children[0].children[0].style.height,'100%');
+assert.deepEqual(overlapDay.children[0].children[0].children.map(segment=>segment.style.height),['50%','50%']);
+assert.match(overlapDay.attributes['aria-label'],/阅读 1 条（1小时）/);assert.match(overlapDay.attributes['aria-label'],/艺术 1 条（1小时）/);
+assert.match(get('review-domain-heading').title,/交叉/);
+// Older read-only summaries retain the same behaviour via activity fallback.
+delete overlap.days[0].domains;context.unit.renderReview();
+assert.deepEqual(get('review-trend').children.find(row=>row.dataset.reviewDate==='2026-11-25').children[0].children[0].children.map(segment=>segment.style.height),['50%','50%']);
+
 // Public output heat reflects only completed projects,
 // independently of journal counts, minutes or the journal day filter.
 const output=summary('2026-11-01');Object.assign(output,{period:'month',start:'2026-11-01',end:'2026-11-30'});

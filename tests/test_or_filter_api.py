@@ -23,7 +23,7 @@ class OrFilterAPITests(unittest.TestCase):
             ('C电影', '电影', 'in_progress', ['文学']),
             ('D播客', '播客', 'completed', ['文学', '古典文学']),
         ):
-            saved = store.add('collection', dict(title=title, kind=kind, status=status, tags=tags), store.snapshot()['revision'])
+            saved = store.add('collection', dict(title=title, kind=kind, status=status, tags=tags, domains=["日常"]), store.snapshot()['revision'])
             collections[title] = saved['item']['id']
         journals = {}
         for title, domain, tags in (

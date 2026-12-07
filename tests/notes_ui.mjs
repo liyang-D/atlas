@@ -1,3 +1,4 @@
+process.env.TZ = 'Europe/London';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
@@ -33,12 +34,12 @@ class Element {
 const source = fs.readFileSync(new URL('../static/notes.js', import.meta.url), 'utf8');
 const clone = value => JSON.parse(JSON.stringify(value));
 const id = 'd2af730d-7ecf-49e8-a708-c28f561c37ea';
-const original = { id, title: '一个想法', content: '# 记下\n\n一些真实的内容', tags: ['文学'], updated_at: '2026-12-02T10:01:00Z' };
+const original = { id, title: '一个想法', content: '# 记下\n\n一些真实的内容', domains: ['阅读'], tags: ['文学'], updated_at: '2026-12-02T10:01:00Z' };
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
 function deferred() { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
 function error(status, message = '暂时失败') { return Object.assign(new Error(message), { status }); }
 function nodes(root) { return [root, ...root.children.flatMap(nodes)]; }
-function fixture(initial = [], preferences = {}, useTagInputs = false, useReferences = false) {
+function fixture(initial = [], preferences = {}, useTagInputs = false, useReferences = false, domainOptions = {}) {
   const document = new Element('#document'); document.document = document; document.createElement = tag => new Element(tag, document); document.createElementNS = (_namespace, tag) => new Element(tag, document); document.createTextNode = text => { const node = new Element('#text', document); node.textContent = text; return node; };
   const root = document.createElement('section'); const calls = [], timers = new Map(); let nextTimer = 1, revision = 1, changes = 0, notifications = 0;
   const server = { items: clone(initial), preferences: clone(preferences), before: null, calls, get revision() { return 'r' + revision; }, mutate(fn) { fn(this.items); revision++; } };
@@ -53,15 +54,15 @@ function fixture(initial = [], preferences = {}, useTagInputs = false, useRefere
       Object.assign(server.preferences, clone(body)); return clone(server.preferences);
     }
     if (method === 'GET' && url.pathname === '/api/notes') {
-      const q = (url.searchParams.get('q') || '').toLowerCase(), tags = url.searchParams.getAll('tag');
-      let items = server.items.filter(item => (!q || (item.title + item.content).toLowerCase().includes(q)) && tags.every(tag => item.tags.includes(tag)));
+      const q = (url.searchParams.get('q') || '').toLowerCase(), tags = url.searchParams.getAll('tag'), domains = url.searchParams.getAll('domain');
+      let items = server.items.filter(item => (!q || (item.title + item.content).toLowerCase().includes(q)) && tags.every(tag => item.tags.includes(tag)) && (!domains.length || domains.some(domain => item.domains.includes(domain))));
       items = [...items].sort((a, b) => a.updated_at.localeCompare(b.updated_at) * (url.searchParams.get('order') === 'asc' ? 1 : -1));
       return { items: clone(items), revision: server.revision };
     }
     if (method === 'GET') { const item = server.items.find(item => item.id === identifier); if (!item) throw error(404); return { item: clone(item), revision: server.revision }; }
     if (body.revision !== server.revision) throw error(409, '便签已变化');
     if (url.pathname === '/api/notes/import') {
-      const imported = body.files.map(file => ({ id: webcrypto.randomUUID(), title: file.name.replace(/\.[^.]+$/, ''), content: file.text, tags: [], updated_at: '2026-12-02T12:01:00Z' }));
+      const imported = body.files.map(file => ({ id: webcrypto.randomUUID(), title: file.name.replace(/\.[^.]+$/, ''), content: file.text, domains: body.domains || [], tags: [], updated_at: '2026-12-02T12:01:00Z' }));
       server.items.push(...imported); revision++; return { items: clone(imported), imported: imported.length, revision: server.revision };
     }
     if (method === 'POST') {
@@ -100,7 +101,7 @@ function fixture(initial = [], preferences = {}, useTagInputs = false, useRefere
     setTimeout(fn, delay) { const key = nextTimer++; timers.set(key, { fn, delay }); return key; }, clearTimeout(key) { timers.delete(key); },
     window: { confirm: () => true, SharedAppearance: { animate() {} }, SharedTagInput, AtlasReferences } });
   vm.runInContext(source, context);
-  const handle = context.window.AtlasNotes.create(root, { api, onChange: () => { changes++; }, onDirty: () => { notifications++; } });
+  const handle = context.window.AtlasNotes.create(root, { api, onChange: () => { changes++; }, onDirty: () => { notifications++; }, ...domainOptions });
   const find = predicate => nodes(root).find(predicate);
   const byClass = name => find(node => node.classList.contains(name));
   const byLabel = label => find(node => node.attributes['aria-label'] === label);
@@ -109,7 +110,7 @@ function fixture(initial = [], preferences = {}, useTagInputs = false, useRefere
   const writes = () => calls.filter(call => call.method !== 'GET');
   const runTimers = async maxDelay => { for (const [key, timer] of [...timers]) if (timer.delay <= maxDelay) { timers.delete(key); timer.fn(); } await settle(); };
   const file = (name, text) => { const bytes = new TextEncoder().encode(text); return { name, size: bytes.length, arrayBuffer: async () => bytes.buffer }; };
-  const upload = async files => { byClass('notes-file').files = files; await byClass('notes-file').emit('change'); };
+  const upload = async (files, domains = ['阅读']) => { const field = byLabel('上传领域'); field.value = domains.join(', '); byClass('notes-file').files = files; await byClass('notes-file').emit('change'); };
   return { root, document, handle, server, byClass, byLabel, button, input, writes, runTimers, timers, file, upload, widgets, referenceEvents, get changes() { return changes; }, get notifications() { return notifications; } };
 }
 
@@ -173,7 +174,7 @@ test('opening and toggling a note are read-only and keep its edited time', async
 });
 
 test('empty drafts do not create notes; actual edits debounce and save stable ids', async () => {
-  const f = fixture(); await f.handle.show(); await f.button('新增').click();
+  const f = fixture(); await f.handle.show(); await f.button('新增').click(); await f.input('便签领域', '阅读');
   await f.input('便签标签', '文学'); await f.handle.flush(); assert.equal(f.writes().length, 0);
   await f.input('便签标题', '灵感'); const textarea = await f.input('Markdown 正文', '第一段'); textarea.selectionStart = 2;
   await f.runTimers(699); assert.equal(f.writes().length, 0); assert.equal(f.handle.dirty(), true);
@@ -223,7 +224,7 @@ test('accepting the latest version is read-only and replaces the local draft exp
 });
 
 test('a lost create response is recovered without duplicating a note', async () => {
-  const f = fixture(); await f.handle.show(); await f.button('新增').click(); await f.input('Markdown 正文', '网络中断也要保留');
+  const f = fixture(); await f.handle.show(); await f.button('新增').click(); await f.input('便签领域', '阅读'); await f.input('Markdown 正文', '网络中断也要保留');
   let lost = true; f.server.before = async request => {
     if (request.method === 'POST' && request.path === '/api/notes' && lost) {
       lost = false; f.server.mutate(items => { items.push({ ...request.body.item, updated_at: original.updated_at }); }); throw new Error('响应丢失');
@@ -283,7 +284,7 @@ test('navigation flush waits for file decoding and atomic import to finish', asy
 });
 
 test('hiding pauses timers while preserving drafts, and destroy removes external listeners', async () => {
-  const f = fixture(); await f.handle.show(); await f.button('新增').click(); await f.input('Markdown 正文', '稍后继续');
+  const f = fixture(); await f.handle.show(); await f.button('新增').click(); await f.input('便签领域', '阅读'); await f.input('Markdown 正文', '稍后继续');
   f.handle.hide(); await f.runTimers(1000); assert.equal(f.writes().length, 0); assert.equal(f.handle.hasDraft(), true);
   await f.handle.show(); await f.runTimers(700); assert.equal(f.server.items[0].content, '稍后继续');
   assert.equal(f.document.listeners.get('click').size, 1); f.handle.destroy(); assert.equal(f.document.listeners.get('click').size, 0); assert.equal(f.root.children.length, 0);
@@ -396,7 +397,7 @@ test('persisted note content and timeline share one detail layout in reading and
 });
 
 test('draft notes gain a timeline only after the first successful save', async () => {
-  const f = fixture([], {}, false, true); await f.handle.show(); await f.button('新增').click();
+  const f = fixture([], {}, false, true); await f.handle.show(); await f.button('新增').click(); await f.input('便签领域', '阅读');
   const layout = f.byClass('notes-detail-layout'), timeline = f.byClass('notes-timeline');
   assert.equal(layout.classList.contains('has-timeline'), false); assert.equal(timeline.hidden, true);
   await f.input('便签标题', '新想法'); assert.equal(timeline.hidden, true);
@@ -407,7 +408,7 @@ test('draft notes gain a timeline only after the first successful save', async (
 });
 
 test('a failed draft save or an unavailable reference component keeps the content in one column', async () => {
-  const f = fixture([], {}, false, true); await f.handle.show(); await f.button('新增').click();
+  const f = fixture([], {}, false, true); await f.handle.show(); await f.button('新增').click(); await f.input('便签领域', '阅读');
   await f.input('Markdown 正文', '保留未保存的草稿');
   f.server.before = request => { if (request.method === 'POST') throw error(503, '暂时无法保存'); };
   await assert.rejects(f.handle.flush(), /暂时无法保存/);
@@ -416,4 +417,60 @@ test('a failed draft save or an unavailable reference component keeps the conten
   const noReferences = fixture([original]); await noReferences.handle.show(); await noReferences.byClass('notes-card').click();
   assert.equal(noReferences.byClass('notes-detail-layout').classList.contains('has-timeline'), false);
   assert.equal(noReferences.byClass('notes-timeline').hidden, true);
+});
+
+
+test('new notes and edits cannot autosave an empty domain list, and the draft survives', async () => {
+  const f=fixture();await f.handle.show();await f.button('新增').click();
+  await f.input('Markdown 正文','独立灵感');await f.runTimers(1000);
+  assert.equal(f.writes().length,0);assert.match(f.byClass('notes-save-status').textContent,/至少一个领域/);
+  await assert.rejects(f.handle.flush(),/至少一个领域/);assert.equal(f.handle.hasDraft(),true);
+  await f.input('便签领域','艺术, 阅读');await f.handle.flush();
+  assert.deepEqual(f.server.items[0].domains,['艺术','阅读']);
+  await f.input('便签领域','');await f.runTimers(1000);assert.equal(f.writes().length,1);
+  assert.deepEqual(f.server.items[0].domains,['艺术','阅读'],'saved domains survive an incomplete edit');
+  await f.button('放弃修改').click();assert.equal(f.byLabel('便签领域').value,'艺术，阅读');
+});
+
+test('note domains use OR with AND tags and appear on cards and the reading page',async()=>{
+  const data=[{...original,domains:['艺术','阅读']},{...original,id:webcrypto.randomUUID(),domains:['研究'],title:'另一条',tags:['文学','古典文学']},{...original,id:webcrypto.randomUUID(),domains:['语言'],title:'语言记录'}];
+  const f=fixture(data);await f.handle.show();f.handle.setDomains(['艺术','阅读','研究','语言']);f.handle.setTags(['文学','古典文学']);
+  const select=async(value)=>{const input=nodes(f.root).find(node=>node.tagName==='INPUT'&&node.type==='checkbox'&&node.value===value);input.checked=true;await input.emit('change');await settle();};
+  await select('艺术');await select('研究');await select('文学');
+  assert.equal(nodes(f.root).filter(node=>node.classList.contains('notes-card')).length,2);
+  let params=new URL(f.server.calls.at(-1).path,'http://atlas.test').searchParams;
+  assert.deepEqual(params.getAll('domain'),['艺术','研究']);assert.deepEqual(params.getAll('tag'),['文学']);
+  await select('古典文学');assert.equal(nodes(f.root).filter(node=>node.classList.contains('notes-card')).length,1);
+  assert.match(f.byClass('notes-card-tags').textContent,/研究/);await f.byClass('notes-card').click();
+  assert.match(f.byClass('notes-reading-tags').textContent,/研究/);assert.equal(f.writes().length,0);
+});
+
+test('domain chip drafts participate in flush, and no-frontmatter uploads require explicit defaults',async()=>{
+  const f=fixture([],{},true);await f.handle.show();f.handle.setDomains(['艺术','阅读']);await f.button('新增').click();
+  await f.input('Markdown 正文','跨领域想法');const widget=f.widgets.get('notes-item-domains');
+  await widget.type('艺术');assert.equal(f.handle.hasDraft(),true);await f.handle.flush();assert.deepEqual(f.server.items[0].domains,['艺术']);
+  await f.button('返回便签').click();assert.equal(widget.hasDraft(),false);
+  const before=f.writes().length;await f.upload([f.file('未标领域.md','正文')],[]);
+  assert.equal(f.writes().length,before);assert.equal(f.byClass('notes-upload-options').hidden,false);assert.match(f.byClass('notes-notice').textContent,/至少一个领域/);
+  await f.upload([f.file('未标领域.md','正文')],['阅读','艺术']);
+  assert.deepEqual(f.writes().at(-1).body.domains,['阅读','艺术']);assert.equal(f.byClass('notes-upload-options').hidden,true);
+  f.handle.destroy();assert.equal(widget.destroyed,true);assert.equal(f.widgets.get('notes-upload-domains').destroyed,true);
+});
+
+
+test('public note chips display labels while edits, filters and upload defaults retain canonical IDs',async()=>{
+  const aliases={'阅读':'reading','Reading':'reading','艺术':'arts','Arts':'arts'};
+  const options={canonicalDomain:value=>aliases[value]||value,domainLabel:value=>({reading:'阅读',arts:'艺术'})[value]||value};
+  const f=fixture([{...original,domains:['reading','arts'],tags:['Fiction']}],{},true,false,options);
+  await f.handle.show();f.handle.setDomains(['reading','arts']);await f.byClass('notes-card').click();await f.button('编辑').click();
+  assert.deepEqual(f.widgets.get('notes-item-domains').getValues(),['阅读','艺术']);
+  assert.deepEqual(Array.from(f.widgets.get('notes-item-domains').config.suggestions()),['艺术','阅读']);
+  assert.equal(f.handle.dirty(),false,'translated chips do not dirty an unchanged note');
+  await f.input('Markdown 正文','Keep this literal text.');await f.handle.flush();
+  assert.deepEqual(f.writes().at(-1).body.changes.domains,['reading','arts']);assert.deepEqual(f.server.items[0].tags,['Fiction']);
+  await f.button('返回便签').click();const pick=nodes(f.root).find(node=>node.tagName==='INPUT'&&node.type==='checkbox'&&node.value==='reading');
+  pick.checked=true;await pick.emit('change');await settle();
+  assert.deepEqual(new URL(f.server.calls.at(-1).path,'http://atlas.test').searchParams.getAll('domain'),['reading']);
+  await f.upload([f.file('Plain.md','Independent idea')],['阅读','艺术']);
+  assert.deepEqual(f.writes().at(-1).body.domains,['reading','arts']);
 });

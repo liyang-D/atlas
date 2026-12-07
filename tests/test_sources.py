@@ -70,7 +70,7 @@ class SourceTests(unittest.TestCase):
         (self.notes / 'trip.md').write_text('---\nschema: travel/v1\nid: trip\ntitle: 旅行复盘\nreturned_on: 2026-11-20\ndestinations: [伦敦]\ntags: []\n---\n自由复盘', encoding="utf-8")
         self.config([self.source(id='travel', domain='travel', schema_version='travel/v1', adapter='structured_markdown')])
         item = Sources(self.root).scan()['records'][0]
-        self.assertEqual(item['domain'], 'travel')
+        self.assertEqual(item['domains'], ['travel'])
         self.assertEqual(str(item['dates']['returned_on']), '2026-11-20')
         self.assertEqual(item['details']['destinations'], ['伦敦'])
 

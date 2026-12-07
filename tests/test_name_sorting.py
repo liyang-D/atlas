@@ -85,7 +85,7 @@ class NameSortingAPITests(unittest.TestCase):
         self.assertFalse(self.data.exists())
         saved = []
         for title, kind in (('《北京》2026', '书'), ('Alpha', '书'), ('重庆', '电影')):
-            result = self.store.add('collection', {'title': title, 'kind': kind}, self.store.snapshot()['revision'])
+            result = self.store.add('collection', {"domains": ["日常"], 'title': title, 'kind': kind}, self.store.snapshot()['revision'])
             saved.append(result['item'])
         original = (self.data / 'atlas.json').read_bytes()
         listing = self.get('/api/collection')

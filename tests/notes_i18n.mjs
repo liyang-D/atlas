@@ -24,11 +24,11 @@ function runtime(language='en'){
  vm.runInContext(refsSource,context);vm.runInContext(notesSource,context);
  return {window,document,i18n,context};
 }
-const note={id:'note-real',title:'编辑',content:'# 我的想法\n\n原文与标签不因界面语言改变。',tags:['文学','标签'],updated_at:'2026-12-02T10:01:00Z'};
+const note={domains:['阅读'],id:'note-real',title:'编辑',content:'# 我的想法\n\n原文与标签不因界面语言改变。',tags:['文学','标签'],updated_at:'2026-12-02T10:01:00Z'};
 function notesFixture(language='en'){
  const r=runtime(language),root=r.document.createElement('div'),requests=[],data=clone(note);let tagConfig;
  // A widget is enough to check locale wiring and untouched custom vocabulary.
- r.window.SharedTagInput={attach(input,config){tagConfig=config;return {setValues(v){input.value=v.join(', ');},refreshSuggestions(){},hasDraft:()=>false,flush(){},destroy(){}};}};
+ r.window.SharedTagInput={attach(input,config){if(input.id==='notes-item-tags')tagConfig=config;return {setValues(v){input.value=v.join(', ');},refreshSuggestions(){},hasDraft:()=>false,flush(){},destroy(){}};}};
  const api=async(path,options={})=>{requests.push({path,...options});if(path==='/api/preferences')return {};if(path.startsWith('/api/notes?'))return {items:[clone(data)],revision:'r1'};if(path==='/api/notes/'+note.id)return {item:clone(data),revision:'r1'};if(path.startsWith('/api/references?'))return {items:[],revision:'edge1'};throw new Error('unexpected '+path);};
  const handle=r.window.AtlasNotes.create(root,{api});
  return {...r,root,requests,data,handle,get tagConfig(){return tagConfig;},cls:name=>walk(root).find(n=>n.classList.contains(name)),label:name=>walk(root).find(n=>n.attributes['aria-label']===name)};
@@ -37,7 +37,7 @@ function notesFixture(language='en'){
 test('English note controls and timeline localise while saved titles, Markdown, tags and edit time remain unchanged',async()=>{
  const f=notesFixture();const before=clone(f.data);await f.handle.show();
  assert.equal(f.label('Search notes').placeholder,'Search notes');assert.equal(f.cls('notes-sort').children[0].textContent,'Recently edited');assert.equal(f.cls('notes-tag-count').textContent,'All');assert.equal(f.cls('notes-card-title').textContent,'编辑');assert.equal(f.cls('notes-count').textContent,'1 note');
- await f.handle.open(note.id);assert.equal(f.cls('notes-reading-title').textContent,'编辑');assert.equal(f.cls('notes-prose').textContent,'我的想法原文与标签不因界面语言改变。');assert.equal(f.cls('notes-reading-tags').textContent,'文学标签');assert.equal(f.cls('notes-save-status').textContent,'Saved');assert.equal(f.cls('reference-heading').textContent,'Timeline');assert.equal(f.cls('reference-empty').textContent,'No records yet');assert.equal(f.cls('notes-updated').textContent,'2026-12-02 10:01');assert.equal(f.tagConfig.locale,'en');
+ await f.handle.open(note.id);assert.equal(f.cls('notes-reading-title').textContent,'编辑');assert.equal(f.cls('notes-prose').textContent,'我的想法原文与标签不因界面语言改变。');assert.equal(f.cls('notes-reading-tags').textContent,'阅读文学标签');assert.equal(f.cls('notes-save-status').textContent,'Saved');assert.equal(f.cls('reference-heading').textContent,'Timeline');assert.equal(f.cls('reference-empty').textContent,'No records yet');assert.equal(f.cls('notes-updated').textContent,'2026-12-02 10:01');assert.equal(f.tagConfig.locale,'en');
  assert.equal(f.label('Note title').value,'编辑');assert.equal(f.label('Markdown content').value,note.content);assert.equal(f.tagConfig.suggestions().includes('文学'),true);assert.deepEqual(f.data,before);assert.equal(f.requests.some(r=>r.method),false);
 });
 

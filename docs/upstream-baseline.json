@@ -1,73 +1,77 @@
 {
   "files": {
-    "atlas/app.py": "4d5acfa4ae98465f22538020a167f95c178ce0a9e9252850818c1cded7eb6922",
-    "atlas/cli.py": "ed6418a7acd83702d00d896a7fbb4b6f2f512c9b1de30b00a416f2eb7c288a46",
+    "atlas/app.py": "68b9a66d3652cd5f72ddd067467cacb9746e2d0a0ee302a75572c919f5b8503c",
+    "atlas/cli.py": "1a7634a55dce45f92540de08253a5d46ce7b3106c6f9c669be7fcf06ddc8c79b",
     "atlas/core/__init__.py": "0d8aed8a00b7116f44f9a92169a8b135e764eed290f74d685c3fb7e79e8b7cd2",
+    "atlas/core/migration.py": "015783d1179761daf132a43296c392f6273d9a297a0cca2e48c8123ab9c0ff93",
     "atlas/core/name_sorting.py": "2253d1ec00524923294bf08766e2a30d3817d8cc9177b0e5cc3fc355cff758e0",
-    "atlas/core/notes.py": "8ae71088bf2f8924546595805eae2e74c6331920b6f985885d33e91bb0d6a449",
+    "atlas/core/notes.py": "a7baf687c6134a859d4f427d0a3a4567d735392668c014a3b437dd3db7ae3a0b",
     "atlas/core/preferences.py": "c44a7e06ef1ba3fcd49f6e13c69afddc1edee4242c0d5b8be550a6a1efe9f143",
-    "atlas/core/references.py": "84cbff89428a448f01ca326da10f2fce52dafc6bec9a48f659db648cb2a16224",
-    "atlas/core/review.py": "8c209b5a26240f75395298e529236cc699994bf2f06e3f59d45fb0ad703dbc4c",
+    "atlas/core/references.py": "774786014c38197cb976aee36a0f54d457bbcbc262edc94304f09bb4bc7d9619",
+    "atlas/core/review.py": "ea3389431da96ae4ce40e4fa846f65aa24ec1084a7780e1ea19eb134c6f1d78d",
     "atlas/core/search.py": "103cf8cad5a4bbd28d2e2e6c5a62ef8cc84149c613e5137064064400e9cab490",
-    "atlas/core/sources.py": "0a50542ddbff8f6e02c381edc57a894ed2e15697583e39d4a3bbaaf5a0bb4d93",
-    "atlas/core/store.py": "84870ec00b5622c793a37b70f24002c985c8afea8319168a960e950fd4653948",
-    "atlas/core/views.py": "340978ab6063059e44fb1b1787ea43f86734f5e830fbad6feee18a9b4e7ee4fb",
-    "atlas/static/app.js": "0bdc7b76ab4a59f451cf033887f717fef111d88519e3f0577460d8fc984d8d25",
+    "atlas/core/sources.py": "14823a5502e7e5e7131a903bf50e32f955715f2644b65494bbaf1da7a03e033e",
+    "atlas/core/store.py": "7c2122fb5023a380f0d2857829b6d26bcb67e6c286cf773c0a14baf6d4289653",
+    "atlas/core/taxonomy.py": "2cc568846459e2be5ca89b3db7dfa149cae4c042cc4450aba60c6569391e4079",
+    "atlas/core/views.py": "aeb98169c92e31c6d151dc32d9ca354230c5a3ecc9d7f31fe8122b8b47d656e3",
+    "atlas/requirements.txt": "01e08410080741c1f164e3b7459ea15db5966cef6629bfeb2691175f269efd00",
+    "atlas/static/app.js": "5468ac8c3410b291f203df0e26478e2caab5b69929af0de65178f452fc4bfd2b",
     "atlas/static/collection-layout.css": "5a830f5170e0e05014a1b936bdcadcf75d216c89d86190ff5d851d8a22b41fe8",
     "atlas/static/collection-layout.js": "2e01d3b351ca7f380d6019c316a1d705ba681e60629d9779539b13416564abb5",
     "atlas/static/date-controls.css": "b83a21f345aa78ac4ec6455c350b7cd06b1d43889294ecb04462d74c3939cccc",
     "atlas/static/date-controls.js": "78e59d24e2d15ea54c037a158646a1c76e12988d5d29382412ce9754b113b7d9",
     "atlas/static/i18n.css": "243522679fa6b3296472600eb7fe40f0ed71a954c416679d59a4a9b4c70e52a8",
-    "atlas/static/i18n.js": "902e648f68bd3d669a2b8dc6adbaf21da1537c0ea1de3288bf6327ef1745a5c0",
+    "atlas/static/i18n.js": "06f6f5a7e29c950803133a29ff32b5102ac7eef273d8bd027cae0b368562a744",
     "atlas/static/lan-client.js": "4e29116117d22b9a199f99b760bdfa309034b257e38af0a21fb278f8c0d37974",
     "atlas/static/mobile.css": "f17ea21c6d66e46b89ba172e896492fde69fd054e2b7c4fa6ff411332a3cae22",
-    "atlas/static/notes.css": "3de558b46e07ab0461f90f46a263bbfa12c475c11b4a9676ad2e547cc2d7af54",
-    "atlas/static/notes.js": "ab4e17ffc8c13387d6297e4a9b83b28709eebad7a87eea740cc42d6596a9a987",
+    "atlas/static/notes.css": "b4e2a6f9aea7fe4efe7f53dcc8883f3f489c7de8f5256d6a0f5d69fefe1060e3",
+    "atlas/static/notes.js": "2910bdbb2f6f915c5d0f91bc5a9f4eaf0ef28750faa3d09069766a157b5ed28c",
     "atlas/static/pane-layout.css": "3c5cf985fbe559f31d0b40799acc1c4c14108420476bbbaeb4faab7bcef37bb2",
     "atlas/static/pane-layout.js": "ca10292b46f7d6be717dfbefffb41951e782fec918425a61d9d39876ae9af8d9",
     "atlas/static/references.css": "5ba364e81db40676976e8d70c7cb88f1b2623367a33150642ea4674bcb26d3d5",
     "atlas/static/references.js": "a87127c03a8e661dd2c8e0d5e1419dfdc354f3587b909dfa2a0742ff9717ae51",
-    "atlas/static/style.css": "497b64935cb4a167dc0e93246e0f327e4fd6ce0198c993b49419c569a14e2b2c",
+    "atlas/static/style.css": "99bdd0374ea5a51affb5a3341cab00233d66dc843c9bce58103b7bdcf1f59b6f",
     "atlas/static/tag-input-app.css": "c13ea2995e82c13942299e30dd1c9c386eadbe36648420c9f5a4ad91613c00d9",
-    "atlas/templates/index.html": "43bcab028f80ff866b4c44de9cb6e5569667d7c6157685effca1398295dfb36e",
-    "atlas/tests/app_i18n.mjs": "3e4beff59258aaa9151b47bf2bc10cc458cf8ed80d3903fca43a4fa3831007ca",
+    "atlas/templates/index.html": "b6baf11f1982e96399a39a4b4ebaa98a3bf3e849e93ade8907cab1b999361fd0",
+    "atlas/tests/app_i18n.mjs": "e408b43df186491827b03c43f5ce2ccf788050ec9e895e1b8170e7d494388a38",
     "atlas/tests/collection_layout.mjs": "74edb357522f5ba931443565d7ce2533b3f4df70a8a2a4f048058bc50dd5130e",
     "atlas/tests/collection_views.mjs": "84425253f576328ac40025e6b4f16e133a6caa5e55bd84902a8e68b843e1a90c",
     "atlas/tests/date_controls.mjs": "af5d292a10eecf3499cb7bdec57434d02ed8a82f6dd989064df9f34314af3c34",
-    "atlas/tests/i18n_runtime.mjs": "f3aaded09409f2895fbd0a6536933d550a00672c951123ac7f850805083dae65",
+    "atlas/tests/i18n_runtime.mjs": "83df744451d71b86f653359bd041b2961d74ce4b0b0047f9f525708c3502cb17",
     "atlas/tests/import_ui.mjs": "7118652339b5a2c0ed51e9aa1e46d1ac81603c640ed28703b7b82b1c5c4c6304",
     "atlas/tests/linked_ui.mjs": "3b1a7381262224ce6bcc9877913464e2ce2b75ccce0b3160dd4e57e07c24e337",
-    "atlas/tests/mobile_ui.mjs": "b02612598723e22abd424d4ac26a7d0929904486c7a3c3a31a8bc17f53b828d5",
-    "atlas/tests/multi_filters.mjs": "64bca606656e9262630da3d88bc8ccc1f909feee476d6c85fb063ba32b12b39f",
-    "atlas/tests/notes_i18n.mjs": "975ed80e99f4111e50c39e14fe5f657de9f85ae4c552228d3639c250a3373e4c",
+    "atlas/tests/mobile_ui.mjs": "750ffcac584f24b9cd198a7db0a7cddf2a88c24ed1147e0e41b3199fa9f30f8f",
+    "atlas/tests/multi_filters.mjs": "b443b97ce079d3a0af27776b4f6e222c235639d2f0c3dc2be32273069cfd6f71",
+    "atlas/tests/notes_i18n.mjs": "1c0276f5b7f3de61e5c6e8dc0e4fda7b48dc7ce6214fb5f1958a108683f90094",
     "atlas/tests/notes_integration.mjs": "923cfb6bcd4eddca41a75529d26e69f56e0424e55c1902313c39f5736c7e6fdf",
-    "atlas/tests/notes_ui.mjs": "2c77220fb57e4d0c7b7676371b7793c993f75cdd0bfda691579aafa424abb917",
+    "atlas/tests/notes_ui.mjs": "e77a9bdac8d66524a2ed646bdebf7f7db95613e71d7205246691b8fc369affb9",
     "atlas/tests/pane_layout.mjs": "69de708e79bca176110cd1160ba6e7d57630cc2210554acaa990e3cff6f2a7dd",
     "atlas/tests/references_ui.mjs": "f1ac96beb6a66af1a55363fcd8d7f36ee4c2bad5382b77022e74296b122efe77",
     "atlas/tests/review_day_week_ui.mjs": "c5a4380952fa3ba5fe24831b9d69dd373a463b806ca123a03c1b5d41cc39e624",
-    "atlas/tests/review_ui.mjs": "6401d84f2c315806acc4e3b90972e11001a4e1cd02375433e4a8494cf1f6bbb8",
-    "atlas/tests/tag_inputs_ui.mjs": "9ef3daa628fc99490682a0ce67938cd0dc1259b4e5848086ab0f9275a953c6b0",
+    "atlas/tests/review_ui.mjs": "4f73054b80be8b8e945e4cf6ee76faf21bb8fd7e5f30f3f79d5d509e57643723",
+    "atlas/tests/tag_inputs_ui.mjs": "5b6690961d47045e4b50d38c06e9c02e811f6375e0e9772b49cfcde73f7ca855",
     "atlas/tests/test_appearance_api.py": "784ba91341d5b8a78bfd6438a9f93ed1a1ba551812d421593528156680535586",
-    "atlas/tests/test_http.py": "832b4c894da6fbcb973bf2df3cda37cae8a37f11bef3c9e5a58348f461a94b84",
-    "atlas/tests/test_import.py": "914127abb6291045337e09f4e7b063ebc56f4327ca5ffc9e8905c1e4af5a51f5",
-    "atlas/tests/test_import_api.py": "a04a2f9fbd4f0c64e75d2bca16495c0222645beb97f39b2fa06c31c793cce0dc",
-    "atlas/tests/test_linked_activity.py": "cbe3c79474f0181e91f63745911c7f1eea83239e8953a76b6013cf79bcdfb173",
-    "atlas/tests/test_linked_api.py": "bc6d12ed565cbacd7958f553a9ddc32851d8a8409385fda7a7d47b354487a3f7",
-    "atlas/tests/test_name_sorting.py": "3884a33f70de082bfae98ec4c09b4f709d901c9f4911442c300c387212a76d19",
-    "atlas/tests/test_notes.py": "aae3b789db717151ab53653b618fec5bd8ca5e9f9f029f72b20c31f5f3aa65f5",
-    "atlas/tests/test_notes_api.py": "0cf5f1d362fc4c162c8b1b169540aabe61302b74c5beb68d3b8e4ecf4cf074d9",
-    "atlas/tests/test_or_filter_api.py": "cd345bf8edecd636a0182ceefcfb3644f660d9f8a2135a375af4f2304e494158",
-    "atlas/tests/test_or_filters.py": "dabb4621db259980e0e7395b49df07eaa9782672e44118de04d46d7d0d6fea33",
-    "atlas/tests/test_pinyin_search.py": "f796a5b5e4be58c7f1feb0b54f2f9e6d53b95c3484f0ea21eaa703aabf7fa33f",
+    "atlas/tests/test_http.py": "306b5822b6c0717685da708f11172d709ec34659a6880478649a0d670845240a",
+    "atlas/tests/test_import.py": "199fa3cb658f2458631ccb6c6fd35a0bb05b29f2fbabaccace612696d73ede4b",
+    "atlas/tests/test_import_api.py": "8efa02d7a7292fc8c305b749c7f2469bcd96046e8c4c2ffe79fb443280b0ce07",
+    "atlas/tests/test_linked_activity.py": "253648d88e19e0f263cf4af95a8cc54acadd013f0dae676bebdf8544885f599b",
+    "atlas/tests/test_linked_api.py": "e85eea302eb518d3d5358060bd2ac4a4ed084d96ccc182d95c414e1f62198b2e",
+    "atlas/tests/test_name_sorting.py": "0c70bdd6f8b4773bac001e45588087b34f4c22bd98aeb710d2d16ea7cf3bf6f5",
+    "atlas/tests/test_notes.py": "2c9c3177b7c109ad10a8617ac55dc9c2f7cbb45cef0b1eb70906720712be6ddb",
+    "atlas/tests/test_notes_api.py": "630af2d8fc54cd49285d3667a8f977c4e10664fbb8c0c51e89d96fa296ddf618",
+    "atlas/tests/test_or_filter_api.py": "d4318d2c1c3f1305bf7f72f4839ce0f08cac42ac8850c489afc265845051da85",
+    "atlas/tests/test_or_filters.py": "b201c11085b7e533709aa75340d3b7e61339ec7c0417c545ddc03fe446aff979",
+    "atlas/tests/test_pinyin_search.py": "2cefdb15e69d5f9b4b5a5178279b18a9f4bfd993476e955ee8607ca22b3a6ce5",
     "atlas/tests/test_preferences.py": "dc091c191f009ee567f4dfae43dab1f36a01c210deb4f9d42d76b5e72de6301e",
     "atlas/tests/test_preferences_api.py": "ead7590cc0731ec08cdb5739949fb77e9c3ad47c10719704b52d6806c7434cff",
-    "atlas/tests/test_references.py": "4ef03cd00fbf10a0e74238ee6322c8e9c84f881a6165732a440b19598d08fc6c",
-    "atlas/tests/test_references_api.py": "bec291b80d712143bd06de1f773e4c8a140946598c3da8983831b3fccf7d8d4d",
-    "atlas/tests/test_review.py": "7aac1db319e6a7c4fb6e9bc5731af49c868e6d42bc922529525504f1b26dafd8",
-    "atlas/tests/test_review_api.py": "11191ad93828bf6bb32ed24be3bbbda41e5a2e4257f704ad154b9317433d1b45",
-    "atlas/tests/test_sources.py": "e0a0b24bff9751e49078b83ba4ebc9204b2782e72a74714835960d5237f0c3e9",
-    "atlas/tests/test_store.py": "6c733be09c5a162d0afa48ef69fc6cd441ba868277274c5330289b0694f67ff7",
-    "atlas/tests/test_tag_filters.py": "5027f39a047b2a9d78a9d0b810df582c4a7b1782a4876bf319c64a401506f9f9",
+    "atlas/tests/test_references.py": "4df8dc88bfcebd18fd7a27f4ca305e8003fa0fc90fa17e35c2e4e28426d9f5ea",
+    "atlas/tests/test_references_api.py": "633a0d02f3c44960aeeeefdf6d7515f8555a583f2de49261b2f3e5fc1a1f41d1",
+    "atlas/tests/test_review.py": "099a0fa75b96fab6289429de629c3c8512f27b2d9358cc052dc7064e0b15b991",
+    "atlas/tests/test_review_api.py": "c5bd49781ee445c75fefb7c46941c19165d28bc287c89671ea2845887967e570",
+    "atlas/tests/test_sources.py": "23b0c684f1bb4e76553629f3790c10a57f13ee25fb3f326d6b7200a5fd6c1331",
+    "atlas/tests/test_store.py": "a182df530aef938924addd44adb16c4cb4f4b62955119a70d214a3b084ead99d",
+    "atlas/tests/test_tag_filters.py": "2bcd976a09b156e1fbefa675103b394237e98c574695b9d591ede632895462a1",
+    "atlas/tests/test_taxonomy.py": "d44ba646d0265aff2a45e399e88e924b986120d81356d04d3cd5851a9f4a1f2b",
     "shared/__init__.py": "6375e610502e2450c4de263ac50e7893f89389d6d4419d19d73e731ff0856c16",
     "shared/appearance.css": "b1e4aa13b568ef2ff935a8a9591f75fc13699f19be5926a4f59d3ae4e1866fab",
     "shared/appearance.js": "53d08be76ddb226025b5dffb96ae46b75a19e1f8b957ee93e108ac852ebab6dd",
@@ -79,6 +83,228 @@
     "shared/tag-input.css": "4fdd6b7f871c144c3a4c33202caa29b2c2f8331d17c10f9822faad2eb3b05b38",
     "shared/tag-input.js": "cc8ef93f50cdc575d861d1bbd282238b7627e5bd9f6937cf65dc72e4c010eff8"
   },
-  "reviewedForVersion": "0.1.0",
+  "reviewedForVersion": "0.2.0",
+  "reviews": {
+    "atlas/app.py": {
+      "decision": "adapted",
+      "reason": "Adapted v2 domain contracts while preserving the independent runtime, security and UTF-8 handling.",
+      "sourceHash": "68b9a66d3652cd5f72ddd067467cacb9746e2d0a0ee302a75572c919f5b8503c"
+    },
+    "atlas/cli.py": {
+      "decision": "adapted",
+      "reason": "Adapted v2 domain contracts while preserving the independent runtime, security and UTF-8 handling.",
+      "sourceHash": "1a7634a55dce45f92540de08253a5d46ce7b3106c6f9c669be7fcf06ddc8c79b"
+    },
+    "atlas/core/migration.py": {
+      "decision": "adapted",
+      "reason": "Kept taxonomy-only evidence checks and guarded rollback with portable process locks.",
+      "sourceHash": "015783d1179761daf132a43296c392f6273d9a297a0cca2e48c8123ab9c0ff93"
+    },
+    "atlas/core/notes.py": {
+      "decision": "adapted",
+      "reason": "Adapted multi-domain storage, filtering and overlapping statistics for the standalone edition.",
+      "sourceHash": "a7baf687c6134a859d4f427d0a3a4567d735392668c014a3b437dd3db7ae3a0b"
+    },
+    "atlas/core/references.py": {
+      "decision": "adapted",
+      "reason": "Adapted multi-domain storage, filtering and overlapping statistics for the standalone edition.",
+      "sourceHash": "774786014c38197cb976aee36a0f54d457bbcbc262edc94304f09bb4bc7d9619"
+    },
+    "atlas/core/review.py": {
+      "decision": "adapted",
+      "reason": "Adapted multi-domain storage, filtering and overlapping statistics for the standalone edition.",
+      "sourceHash": "ea3389431da96ae4ce40e4fa846f65aa24ec1084a7780e1ea19eb134c6f1d78d"
+    },
+    "atlas/core/sources.py": {
+      "decision": "adapted",
+      "reason": "Adapted domain arrays for generic optional adapters; excluded application-specific projections.",
+      "sourceHash": "14823a5502e7e5e7131a903bf50e32f955715f2644b65494bbaf1da7a03e033e"
+    },
+    "atlas/core/store.py": {
+      "decision": "adapted",
+      "reason": "Adapted multi-domain storage, filtering and overlapping statistics for the standalone edition.",
+      "sourceHash": "7c2122fb5023a380f0d2857829b6d26bcb67e6c286cf773c0a14baf6d4289653"
+    },
+    "atlas/core/taxonomy.py": {
+      "decision": "adapted",
+      "reason": "Generalised stable domain IDs and kept topic vocabulary user-defined.",
+      "sourceHash": "2cc568846459e2be5ca89b3db7dfa149cae4c042cc4450aba60c6569391e4079"
+    },
+    "atlas/core/views.py": {
+      "decision": "adapted",
+      "reason": "Adapted multi-domain storage, filtering and overlapping statistics for the standalone edition.",
+      "sourceHash": "aeb98169c92e31c6d151dc32d9ca354230c5a3ecc9d7f31fe8122b8b47d656e3"
+    },
+    "atlas/requirements.txt": {
+      "decision": "adapted",
+      "reason": "Retain the shared PyYAML version and the public edition portable pinyin and timezone dependencies.",
+      "sourceHash": "01e08410080741c1f164e3b7459ea15db5966cef6629bfeb2691175f269efd00"
+    },
+    "atlas/static/app.js": {
+      "decision": "adapted",
+      "reason": "Adapted domain interactions for the four-area public interface, bilingual labels and PWA runtime.",
+      "sourceHash": "5468ac8c3410b291f203df0e26478e2caab5b69929af0de65178f452fc4bfd2b"
+    },
+    "atlas/static/i18n.js": {
+      "decision": "adapted",
+      "reason": "Adapted domain interactions for the four-area public interface, bilingual labels and PWA runtime.",
+      "sourceHash": "06f6f5a7e29c950803133a29ff32b5102ac7eef273d8bd027cae0b368562a744"
+    },
+    "atlas/static/notes.css": {
+      "decision": "ported",
+      "reason": "Ported the complete applicable domain-contract change.",
+      "sourceHash": "b4e2a6f9aea7fe4efe7f53dcc8883f3f489c7de8f5256d6a0f5d69fefe1060e3"
+    },
+    "atlas/static/notes.js": {
+      "decision": "adapted",
+      "reason": "Adapted domain interactions for the four-area public interface, bilingual labels and PWA runtime.",
+      "sourceHash": "2910bdbb2f6f915c5d0f91bc5a9f4eaf0ef28750faa3d09069766a157b5ed28c"
+    },
+    "atlas/static/style.css": {
+      "decision": "adapted",
+      "reason": "Adapted domain interactions for the four-area public interface, bilingual labels and PWA runtime.",
+      "sourceHash": "99bdd0374ea5a51affb5a3341cab00233d66dc843c9bce58103b7bdcf1f59b6f"
+    },
+    "atlas/templates/index.html": {
+      "decision": "adapted",
+      "reason": "Adapted domain interactions for the four-area public interface, bilingual labels and PWA runtime.",
+      "sourceHash": "b6baf11f1982e96399a39a4b4ebaa98a3bf3e849e93ade8907cab1b999361fd0"
+    },
+    "atlas/tests/app_i18n.mjs": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "e408b43df186491827b03c43f5ce2ccf788050ec9e895e1b8170e7d494388a38"
+    },
+    "atlas/tests/i18n_runtime.mjs": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "83df744451d71b86f653359bd041b2961d74ce4b0b0047f9f525708c3502cb17"
+    },
+    "atlas/tests/mobile_ui.mjs": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "750ffcac584f24b9cd198a7db0a7cddf2a88c24ed1147e0e41b3199fa9f30f8f"
+    },
+    "atlas/tests/multi_filters.mjs": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "b443b97ce079d3a0af27776b4f6e222c235639d2f0c3dc2be32273069cfd6f71"
+    },
+    "atlas/tests/notes_i18n.mjs": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "1c0276f5b7f3de61e5c6e8dc0e4fda7b48dc7ce6214fb5f1958a108683f90094"
+    },
+    "atlas/tests/notes_ui.mjs": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "e77a9bdac8d66524a2ed646bdebf7f7db95613e71d7205246691b8fc369affb9"
+    },
+    "atlas/tests/review_ui.mjs": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "4f73054b80be8b8e945e4cf6ee76faf21bb8fd7e5f30f3f79d5d509e57643723"
+    },
+    "atlas/tests/tag_inputs_ui.mjs": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "5b6690961d47045e4b50d38c06e9c02e811f6375e0e9772b49cfcde73f7ca855"
+    },
+    "atlas/tests/test_http.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "306b5822b6c0717685da708f11172d709ec34659a6880478649a0d670845240a"
+    },
+    "atlas/tests/test_import.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "199fa3cb658f2458631ccb6c6fd35a0bb05b29f2fbabaccace612696d73ede4b"
+    },
+    "atlas/tests/test_import_api.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "8efa02d7a7292fc8c305b749c7f2469bcd96046e8c4c2ffe79fb443280b0ce07"
+    },
+    "atlas/tests/test_linked_activity.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "253648d88e19e0f263cf4af95a8cc54acadd013f0dae676bebdf8544885f599b"
+    },
+    "atlas/tests/test_linked_api.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "e85eea302eb518d3d5358060bd2ac4a4ed084d96ccc182d95c414e1f62198b2e"
+    },
+    "atlas/tests/test_name_sorting.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "0c70bdd6f8b4773bac001e45588087b34f4c22bd98aeb710d2d16ea7cf3bf6f5"
+    },
+    "atlas/tests/test_notes.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "2c9c3177b7c109ad10a8617ac55dc9c2f7cbb45cef0b1eb70906720712be6ddb"
+    },
+    "atlas/tests/test_notes_api.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "630af2d8fc54cd49285d3667a8f977c4e10664fbb8c0c51e89d96fa296ddf618"
+    },
+    "atlas/tests/test_or_filter_api.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "d4318d2c1c3f1305bf7f72f4839ce0f08cac42ac8850c489afc265845051da85"
+    },
+    "atlas/tests/test_or_filters.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "b201c11085b7e533709aa75340d3b7e61339ec7c0417c545ddc03fe446aff979"
+    },
+    "atlas/tests/test_pinyin_search.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "2cefdb15e69d5f9b4b5a5178279b18a9f4bfd993476e955ee8607ca22b3a6ce5"
+    },
+    "atlas/tests/test_references.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "4df8dc88bfcebd18fd7a27f4ca305e8003fa0fc90fa17e35c2e4e28426d9f5ea"
+    },
+    "atlas/tests/test_references_api.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "633a0d02f3c44960aeeeefdf6d7515f8555a583f2de49261b2f3e5fc1a1f41d1"
+    },
+    "atlas/tests/test_review.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "099a0fa75b96fab6289429de629c3c8512f27b2d9358cc052dc7064e0b15b991"
+    },
+    "atlas/tests/test_review_api.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "c5bd49781ee445c75fefb7c46941c19165d28bc287c89671ea2845887967e570"
+    },
+    "atlas/tests/test_sources.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "23b0c684f1bb4e76553629f3790c10a57f13ee25fb3f326d6b7200a5fd6c1331"
+    },
+    "atlas/tests/test_store.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "a182df530aef938924addd44adb16c4cb4f4b62955119a70d214a3b084ead99d"
+    },
+    "atlas/tests/test_tag_filters.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "2bcd976a09b156e1fbefa675103b394237e98c574695b9d591ede632895462a1"
+    },
+    "atlas/tests/test_taxonomy.py": {
+      "decision": "adapted",
+      "reason": "Adapted synthetic contract coverage while retaining standalone and cross-platform regressions.",
+      "sourceHash": "d44ba646d0265aff2a45e399e88e924b986120d81356d04d3cd5851a9f4a1f2b"
+    }
+  },
   "schema": "atlas-reviewed-upstream/v1"
 }

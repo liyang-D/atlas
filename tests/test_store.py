@@ -30,7 +30,9 @@ class StoreTests(unittest.TestCase):
         return self.store.snapshot()["revision"]
 
     def add(self, entity="collection", **payload):
-        return self.store.add(entity, payload or {"title": "测试对象"}, self.revision())
+        payload = payload or {"title": "测试对象"}
+        if "domain" not in payload: payload.setdefault("domains", ["日常"])
+        return self.store.add(entity, payload, self.revision())
 
     def backups(self):
         return sorted((self.store.data_dir / "backups").glob("*.json"))
@@ -97,11 +99,11 @@ class StoreTests(unittest.TestCase):
                 self.store.add("journal", payload, self.revision())
         added = self.add("journal", date="2026-11-29", text="这次试做的观察。", domain="烹饪", title=None)
         item = added["item"]
-        self.assertEqual("烹饪", item["domain"])
+        self.assertEqual(["烹饪"], item["domains"])
         self.assertIsNone(item["title"])
         self.assertNotIn("status", item)
         default = self.add("journal", date="2026-11-28", text="随记")
-        self.assertEqual("general", default["item"]["domain"])
+        self.assertEqual(["general"], default["item"]["domains"])
 
     def test_legacy_journal_without_duration_reads_as_unknown_without_writing(self):
         added = self.add('journal', date='2026-11-30', text='旧日志')
@@ -117,7 +119,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(original, self.store.path.read_bytes())
         self.assertEqual([], self.backups())
         # A different entry's write also does not migrate this untouched old record.
-        self.store.add('collection', {'title': '独立探索'}, digest(original))
+        self.store.add('collection', {"domains": ["日常"], 'title': '独立探索'}, digest(original))
         self.assertNotIn('durationMinutes', json.loads(self.store.path.read_bytes())['journal'][0])
         updated = self.store.update('journal', added['item']['id'], {'durationMinutes': 90}, self.revision())
         self.assertEqual(90, updated['item']['durationMinutes'])
@@ -150,15 +152,15 @@ class StoreTests(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     self.store.update('journal', added['item']['id'], {'durationMinutes': value}, added['revision'])
                 with self.assertRaises(ValidationError):
-                    self.store.add('journal', {'date': '2026-11-30', 'text': '无效', 'durationMinutes': value}, added['revision'])
+                    self.store.add('journal', {"domains": ["日常"], 'date': '2026-11-30', 'text': '无效', 'durationMinutes': value}, added['revision'])
                 self.assertEqual(original, self.store.path.read_bytes())
         with self.assertRaises(ValidationError):
-            self.store.add('collection', {'title': '收藏无时长字段', 'durationMinutes': 90}, added['revision'])
+            self.store.add('collection', {"domains": ["日常"], 'title': '收藏无时长字段', 'durationMinutes': 90}, added['revision'])
         self.assertEqual([], self.backups())
 
     def test_cli_journal_duration_uses_shared_validation_and_updates(self):
         added = self.cli('--entity', 'journal', 'add', '--revision', self.revision(),
-                         input=json.dumps({'date': '2026-11-30', 'text': '临时日志', 'durationMinutes': 90}))
+                         input=json.dumps({"domains": ["日常"], 'date': '2026-11-30', 'text': '临时日志', 'durationMinutes': 90}))
         self.assertEqual(0, added.returncode, added.stdout)
         result = json.loads(added.stdout)
         updated = self.cli('--entity', 'journal', 'update', '--id', result['item']['id'], '--revision', result['revision'],
@@ -237,7 +239,7 @@ class StoreTests(unittest.TestCase):
         journal = self.add("journal", date="2026-11-29", text="跨实体更改")
         original = self.store.path.read_bytes()
         calls = [
-            lambda: self.store.add("collection", {"title": "过期新增"}, first["revision"]),
+            lambda: self.store.add("collection", {"domains": ["日常"], "title": "过期新增"}, first["revision"]),
             lambda: self.store.update("collection", first["item"]["id"], {"notes": "过期"}, first["revision"]),
             lambda: self.store.delete("collection", first["item"]["id"], first["revision"]),
         ]
@@ -248,7 +250,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(journal["revision"], self.store.list("collection")["revision"])
         for revision in (None, "", "stale"):
             with self.assertRaises(ValidationError):
-                self.store.add("collection", {"title": "无版本"}, revision)
+                self.store.add("collection", {"domains": ["日常"], "title": "无版本"}, revision)
 
     def test_delete_keeps_recoverable_previous_document_and_other_entity(self):
         first = self.add(title="可删除")
@@ -278,7 +280,7 @@ class StoreTests(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     self.store.snapshot()
                 with self.assertRaises(ValidationError):
-                    self.store.add("collection", {"title": "不可覆盖"}, digest(raw))
+                    self.store.add("collection", {"domains": ["日常"], "title": "不可覆盖"}, digest(raw))
                 self.assertEqual(raw, self.store.path.read_bytes())
         self.assertEqual([], self.backups())
 
@@ -297,7 +299,7 @@ class StoreTests(unittest.TestCase):
         original = self.store.path.read_bytes()
         for operation in (
             lambda: self.store.list("unknown"),
-            lambda: self.store.add("unknown", {"title": "bad"}, added["revision"]),
+            lambda: self.store.add("unknown", {"domains": ["日常"], "title": "bad"}, added["revision"]),
         ):
             with self.assertRaises(ValidationError):
                 operation()
@@ -317,7 +319,7 @@ class StoreTests(unittest.TestCase):
         listing = self.cli("list")
         self.assertEqual(0, listing.returncode, listing.stderr)
         revision = json.loads(listing.stdout)["revision"]
-        added = self.cli("add", "--revision", revision, input='{"title":"CLI新增"}')
+        added = self.cli("add", "--revision", revision, input='{"domains":["日常"],"title":"CLI新增"}')
         self.assertEqual(0, added.returncode, added.stdout + added.stderr)
         result = json.loads(added.stdout)
         item_id = result["item"]["id"]
@@ -341,7 +343,7 @@ class StoreTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=5) as pool:
             results = list(pool.map(lambda number: self.cli(
                 "add", "--revision", revision,
-                input=json.dumps({"title": f"writer {number}"}),
+                input=json.dumps({"domains": ["日常"], "title": f"writer {number}"}),
             ), range(5)))
         self.assertEqual(1, sum(result.returncode == 0 for result in results), [r.stdout + r.stderr for r in results])
         self.assertEqual(4, sum(result.returncode == 3 for result in results))
@@ -362,7 +364,7 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(b"", result.stderr)
             return json.loads(result.stdout.decode("utf-8"))
 
-        added = request("add", "--revision", self.revision(), content='{"title":"中文记录"}')
+        added = request("add", "--revision", self.revision(), content='{"title":"中文记录","domains":["general"]}')
         self.assertEqual("中文记录", added["item"]["title"])
         missing = request("get", "--id", str(uuid.uuid4()), code=4)
         self.assertIn("条目不存在", missing["error"])

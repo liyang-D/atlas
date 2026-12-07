@@ -66,7 +66,7 @@ class HTTPTests(unittest.TestCase):
         empty = self.listing()
         self.assertFalse(self.data_dir.exists())
         status, added = self.request("POST", "/api/collection", {
-            "revision": empty["revision"], "item": {"title": "测试探索", "kind": "自定义类别", "tags": ["主题"]},
+            "revision": empty["revision"], "item": {"domains": ["日常"], "title": "测试探索", "kind": "自定义类别", "tags": ["主题"]},
         })
         self.assertEqual(200, status)
         identifier = added["item"]["id"]
@@ -116,12 +116,12 @@ class HTTPTests(unittest.TestCase):
     def test_stale_revision_returns_409_without_overwriting_other_entity(self):
         revision = self.listing()["revision"]
         status, added = self.request("POST", "/api/journal", {
-            "revision": revision, "item": {"date": "2026-11-30", "text": "保存原稿"},
+            "revision": revision, "item": {"domains": ["日常"], "date": "2026-11-30", "text": "保存原稿"},
         })
         self.assertEqual(200, status)
         original = (self.data_dir / "atlas.json").read_bytes()
         attempts = [
-            ("POST", "/api/collection", {"revision": revision, "item": {"title": "过期"}}),
+            ("POST", "/api/collection", {"revision": revision, "item": {"title": "过期", "domains": ["日常"]}}),
             ("PATCH", "/api/journal/" + added["item"]["id"], {"revision": revision, "changes": {"text": "覆盖"}}),
             ("DELETE", "/api/journal/" + added["item"]["id"], {"revision": revision}),
         ]
@@ -135,7 +135,7 @@ class HTTPTests(unittest.TestCase):
     def test_journal_duration_http_add_patch_and_validation(self):
         status, added = self.request('POST', '/api/journal', {
             'revision': self.listing('journal')['revision'],
-            'item': {'date': '2026-11-30', 'text': '临时日志', 'durationMinutes': 90},
+            'item': {"domains": ["日常"], 'date': '2026-11-30', 'text': '临时日志', 'durationMinutes': 90},
         })
         self.assertEqual(200, status)
         self.assertEqual(90, added['item']['durationMinutes'])
@@ -162,7 +162,7 @@ class HTTPTests(unittest.TestCase):
     def test_taxonomy_get_aggregates_own_kinds_tags_and_domains(self):
         revision = self.listing()["revision"]
         status, collection = self.request("POST", "/api/collection", {
-            "revision": revision, "item": {"title": "测试", "kind": "声音艺术", "tags": ["共同", "收藏"]},
+            "revision": revision, "item": {"domains": ["日常"], "title": "测试", "kind": "声音艺术", "tags": ["共同", "收藏"]},
         })
         self.assertEqual(200, status)
         status, _ = self.request("POST", "/api/journal", {
@@ -198,6 +198,7 @@ class HTTPTests(unittest.TestCase):
                          {'date': '2026-11-30', 'text': '仅词汇', 'tags': ['词汇']}]),
         ):
             for item in items:
+                item['domains'] = ['语言']
                 status, result = self.request('POST', '/api/' + entity, {
                     'revision': self.listing(entity)['revision'], 'item': item,
                 })
@@ -245,7 +246,7 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual("test-memory:active-session", item["id"])
         self.assertTrue(item["readonly"])
         self.assertEqual(300001, item["duration_ms"])
-        self.assertEqual("memory", item["domain"])
+        self.assertEqual(["language"], item["domains"])
         self.assertFalse((self.data_dir / "atlas.json").exists())
 
         status, fetched = self.request("GET", "/api/journal/" + quote(item["id"], safe=""))

@@ -21,7 +21,7 @@ class LinkedActivityTests(unittest.TestCase):
         return self.store.snapshot()['revision']
 
     def collection(self, **changes):
-        values = {'title': '测试播客', 'kind': '播客', 'status': 'in_progress',
+        values = {'domains': ['reading'], 'title': '测试播客', 'kind': '播客', 'status': 'in_progress',
                   'tags': ['文学'], 'notes': '合成进度起点',
                   'progress': {'current': 3661, 'total': 7200, 'unit': 'second'}}
         values.update(changes)
@@ -174,12 +174,12 @@ class LinkedActivityTests(unittest.TestCase):
 
     def test_plain_links_validate_target_and_system_metadata_cannot_be_forged(self):
         collection = self.collection()
-        direct = self.store.add('journal', {'date': '2026-11-30', 'text': '仅关联', 'collectionId': collection['id']}, self.revision())
+        direct = self.store.add('journal', {"domains": ["日常"], 'date': '2026-11-30', 'text': '仅关联', 'collectionId': collection['id']}, self.revision())
         self.assertEqual(collection, self.store.get('collection', collection['id'])['item'])
         with self.assertRaises(NotFound):
-            self.store.add('journal', {'date': '2026-11-30', 'text': '无目标', 'collectionId': str(uuid.uuid4())}, self.revision())
+            self.store.add('journal', {"domains": ["日常"], 'date': '2026-11-30', 'text': '无目标', 'collectionId': str(uuid.uuid4())}, self.revision())
         with self.assertRaises(ValidationError):
-            self.store.add('journal', {'date': '2026-11-30', 'text': '伪造', 'activity': None}, self.revision())
+            self.store.add('journal', {"domains": ["日常"], 'date': '2026-11-30', 'text': '伪造', 'activity': None}, self.revision())
         document = {'schema': 'atlas-import/v1', 'entity': 'journal', 'items': [
             {'id': str(uuid.uuid4()), 'date': '2026-11-30', 'text': '关联导入', 'collectionId': collection['id']}]}
         self.assertEqual(1, self.store.preview_import(document)['counts']['error'])
@@ -200,7 +200,7 @@ class LinkedActivityTests(unittest.TestCase):
         self.assertEqual([], list(self.store.data_dir.glob('.atlas-*.tmp')))
 
     def test_legacy_journal_missing_optional_fields_is_read_without_migration(self):
-        saved = self.store.add('journal', {'date': '2026-11-29', 'text': '旧日记'}, self.revision())
+        saved = self.store.add('journal', {"domains": ["日常"], 'date': '2026-11-29', 'text': '旧日记'}, self.revision())
         document = json.loads(self.store.path.read_bytes())
         document['journal'][0].pop('durationMinutes')
         raw = json.dumps(document, ensure_ascii=False).encode()

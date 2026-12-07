@@ -33,8 +33,8 @@ class ReferenceAPITests(unittest.TestCase):
         finally:conn.close()
     def seed(self):
         store=Store(PROJECT,data_dir=self.data);notes=NotesStore(PROJECT,data_dir=self.data)
-        j=store.add('journal',{'date':'2026-12-03','text':'开发','title':'日记'},store.snapshot()['revision'])['item']
-        n=notes.add({'content':'# 想法'},notes.list()['revision'])['item']
+        j=store.add('journal',{"domains": ["日常"], 'date':'2026-12-03','text':'开发','title':'日记'},store.snapshot()['revision'])['item']
+        n=notes.add({"domains": ["日常"], 'content':'# 想法'},notes.list()['revision'])['item']
         return j,n
     def test_empty_read_and_bidirectional_mutations_keep_main_files_unchanged(self):
         status,empty=self.request('GET','/api/references');self.assertEqual(200,status);self.assertEqual([],empty['items']);self.assertFalse(self.data.exists())

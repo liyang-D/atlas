@@ -10,7 +10,7 @@ Keep track of what interests you, what you actually spent time on, and the ideas
 
 ## Journal
 
-Record activities and time, then search, filter by date or domain, or import a batch of entries. Link an activity to a collection item to save a journal entry and update its progress or status in one transaction. Time and progress stay separate: pages read never imply minutes spent.
+Record activities and time, then search, filter by date or domain, or import a batch of entries. Every journal entry, collection item and note has at least one domain; choose several when they overlap. Domain filters match any selection, while tag filters require every selected tag. Link an activity to a collection item to save a journal entry and update its progress or status in one transaction. Time and progress stay separate: pages read never imply minutes spent.
 
 ![Journal entry with linked reading progress and a note](docs/images/journal-en.jpg)
 
@@ -38,7 +38,7 @@ Browse cards with a little more room for each item's details. Adjust the shared 
 
 ## Review
 
-Explore time by domain, daily activity and completed items. Save your own daily, weekly or monthly reflection alongside the statistics.
+Explore time by domain, daily activity and completed items. An activity belongs fully to each selected domain, so domain totals overlap; overall time is counted once. Save your own daily, weekly or monthly reflection alongside the statistics.
 
 The month view brings the whole month's activity and completion calendars together.
 

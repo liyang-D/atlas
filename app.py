@@ -226,7 +226,7 @@ def make_server(project=ROOT, port=0, data_dir=None, config_path=None, appearanc
                         raise ValueError('引用筛选仅支持 journal_id、note_id。')
                     self.reply(references.list(journal_id=query.get('journal_id'), note_id=query.get('note_id')))
                 elif uri.path == '/api/notes':
-                    self.reply(notes.list(q=query.get('q', ''), tags=query.get('tag', []), order=query.get('order', 'desc')))
+                    self.reply(notes.list(q=query.get('q', ''), tags=query.get('tag', []), domains=query.get('domain', []), order=query.get('order', 'desc')))
                 elif uri.path.startswith('/api/notes/'):
                     parts = uri.path.strip('/').split('/')
                     if len(parts) == 4 and parts[3] == 'export':
@@ -249,15 +249,14 @@ def make_server(project=ROOT, port=0, data_dir=None, config_path=None, appearanc
                 elif uri.path == '/api/taxonomy':
                     data = store.snapshot()
                     items = data['collection'] + data['journal'] + notes.list()['items']
-                    self.reply({'kinds': sorted({item['kind'] for item in data['collection']}),
-                                'tags': sorted({tag for item in items for tag in item['tags']}),
-                                'domains': sorted({'general'} | {item['domain'] for item in data['journal']})})
+                    from core.taxonomy import catalogue
+                    self.reply(catalogue(items, {item['kind'] for item in data['collection']}))
                 elif uri.path in ('/api/collection', '/api/journal'):
                     entity = uri.path.split('/')[-1]
                     if entity == 'journal':
                         self.reply(journal_view(store, sources, query))
                         return
-                    filters = {key: query[key] for key in ('q', 'status', 'kind', 'tag') if key in query}
+                    filters = {key: query[key] for key in ('q', 'status', 'kind', 'tag', 'domain') if key in query}
                     if 'favourite' in query:
                         filters['favourite'] = query['favourite'] == 'true'
                     result = store.list(entity, **filters)
@@ -332,9 +331,9 @@ def make_server(project=ROOT, port=0, data_dir=None, config_path=None, appearanc
                     self.reply(action(data['journalId'], data['noteId'], data['revision']))
                     return
                 if uri.path == '/api/notes/import' and self.command == 'POST':
-                    if set(data) != {'files', 'revision'}:
-                        raise ValueError('上传便签需要 files 和 revision。')
-                    self.reply(notes.import_markdown(data['files'], data['revision']))
+                    if set(data) - {'files', 'revision', 'domains'} or not {'files', 'revision'} <= set(data):
+                        raise ValueError('上传便签需要 files 和 revision，可提供默认 domains。')
+                    self.reply(notes.import_markdown(data['files'], data['revision'], domains=data.get('domains')))
                     return
                 if uri.path == '/api/notes' and self.command == 'POST':
                     if set(data) != {'item', 'revision'}:

@@ -24,6 +24,7 @@ def parser():
     root.add_argument("--entity", choices=["collection", "journal", "note"], help="Entity; imports otherwise use document.entity")
     root.add_argument("--config", help="Source configuration path")
     commands = root.add_subparsers(dest="command", required=True, parser_class=JSONParser)
+    commands.add_parser("taxonomy")
     listing = commands.add_parser("list")
     listing.add_argument("--query", "-q", default="")
     listing.add_argument("--order", choices=["asc", "desc"], default="desc", help="Note edited-time order")
@@ -44,11 +45,11 @@ def parser():
     source_list.add_argument("--domain", action="append", default=[], help="Repeat to match any selected domain")
     for name in ('import-preview', 'import'):
         batch = commands.add_parser(name)
-        batch.add_argument('--file', default='-', help='atlas-import/v1 JSON file, or - for stdin')
+        batch.add_argument('--file', default='-', help='atlas-import/v2 JSON file, or - for stdin')
         if name == 'import':
             batch.add_argument('--revision', required=True)
     activity = commands.add_parser('record-activity')
-    activity.add_argument('--file', default='-', help='atlas-activity/v1 JSON file, or - for stdin')
+    activity.add_argument('--file', default='-', help='atlas-activity/v2 JSON file, or - for stdin')
     activity.add_argument('--revision', required=True)
     undo = commands.add_parser('undo-activity')
     undo.add_argument('--id', required=True)
@@ -65,6 +66,7 @@ def parser():
     notes_import = commands.add_parser("notes-import")
     notes_import.add_argument("--file", action="append", required=True, help="UTF-8 Markdown file; repeat for a batch")
     notes_import.add_argument("--revision", required=True)
+    notes_import.add_argument("--domain", action="append", default=[], help="Default domains for Markdown without domains frontmatter")
     note_export = commands.add_parser("note-export")
     note_export.add_argument("--id", required=True)
     for command in ("add", "update", "delete"):
@@ -93,7 +95,14 @@ def main(argv=None):
         args = parser().parse_args(argv)
         store = Store(Path(__file__).resolve().parent, data_dir=args.data_dir)
         entity = args.entity or 'collection'
-        if args.command in {'references', 'link-note', 'unlink-note'}:
+        if args.command == 'taxonomy':
+            from core.notes import NotesStore
+            from core.taxonomy import catalogue
+            snapshot = store.snapshot()
+            own_notes = NotesStore(store.root, data_dir=args.data_dir).list()['items']
+            result = catalogue(snapshot['collection'] + snapshot['journal'] + own_notes,
+                               (item['kind'] for item in snapshot['collection']))
+        elif args.command in {'references', 'link-note', 'unlink-note'}:
             from core.references import ReferencesStore
             references = ReferencesStore(Path(__file__).resolve().parent, data_dir=args.data_dir, config_path=args.config)
             if args.command == 'references':
@@ -120,13 +129,13 @@ def main(argv=None):
                         raise ValidationError("每批 Markdown 总大小不能超过 1 MB。")
                     remaining -= len(raw)
                     files.append({"name": path.name, "text": raw.decode("utf-8-sig")})
-                result = notes.import_markdown(files, args.revision)
+                result = notes.import_markdown(files, args.revision, domains=args.domain or None)
             elif args.command == "note-export":
                 result = notes.export_markdown(args.id)
             elif args.command == "list":
-                if args.include_sources or args.status or args.kind or args.favourite is not None or args.domain or args.date_from or args.date_to:
+                if args.include_sources or args.status or args.kind or args.favourite is not None or args.date_from or args.date_to:
                     raise ValidationError("便签只支持搜索、标签和编辑时间排序，不关联其他记录。")
-                result = notes.list(q=args.query, tags=args.tag, order=args.order)
+                result = notes.list(q=args.query, tags=args.tag, domains=args.domain, order=args.order)
             elif args.command == "get":
                 if args.include_sources:
                     raise ValidationError("便签不接入外部来源。")
@@ -205,7 +214,7 @@ def main(argv=None):
                     result = {'item': item, 'revision': result['revision']}
         elif args.command == "list":
             result = store.list(entity, q=args.query, status=args.status, kind=args.kind, tag=args.tag,
-                                favourite=None if args.favourite is None else args.favourite == "true")
+                                favourite=None if args.favourite is None else args.favourite == "true", domain=args.domain)
             if entity == 'journal':
                 from core.views import filter_journal_items
                 result['items'] = filter_journal_items(result['items'], {'domain': args.domain, 'date_from': args.date_from, 'date_to': args.date_to})

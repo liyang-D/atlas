@@ -10,4 +10,6 @@ Keep Atlas useful as an independent, single-user local application. User data an
 - Keep source adapters optional and generic. Do not add personal project defaults.
 - Review changes to storage, adapters, network access, package dependencies and privacy boundaries explicitly.
 
-Run the commands in the README. The CI matrix covers Windows, macOS and Linux; passing a test on one platform is not evidence that every platform has been exercised locally.
+Keep routine development and release preparation separate. When porting a feature or fix from a configured development edition, update this local checkout in the same task and run checks relevant to that change. Keep API/schema documentation accurate, while leaving screenshot refreshes, the mirrored user-facing READMEs, versioning and publication for an explicitly requested release. Ordinary record edits do not require a code port. See [the workflow](docs/Release-workflow.md) for incremental checkpoints and deferred work.
+
+The README lists the full-suite commands for release preparation; daily work uses checks relevant to its change. The CI matrix covers Windows, macOS and Linux; passing a test on one platform is not evidence that every platform has been exercised locally.

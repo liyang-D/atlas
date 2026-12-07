@@ -8,6 +8,7 @@ import re
 from datetime import date
 
 from .store import ValidationError, selected_tags, selected_values
+from .taxonomy import selected_domains, item_domains
 
 
 def journal_date_range(query):
@@ -34,7 +35,7 @@ def journal_date_range(query):
 def filter_journal_items(items, query=None):
     query = query or {}
     tags = selected_tags(query.get('tag', ''))
-    domains = selected_values(query.get('domain', ''), 'domain')
+    domains = selected_domains(query.get('domain', ''))
     start, end = journal_date_range(query)
     result = list(items)
     if query.get('q'):
@@ -42,7 +43,7 @@ def filter_journal_items(items, query=None):
     if tags:
         result = [item for item in result if all(tag in item['tags'] for tag in tags)]
     if domains:
-        result = [item for item in result if item['domain'] in domains]
+        result = [item for item in result if set(domains).intersection(item_domains(item))]
     if start:
         result = [item for item in result if item.get('date') and item['date'] >= start]
     if end:

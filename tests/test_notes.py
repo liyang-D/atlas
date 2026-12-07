@@ -23,7 +23,7 @@ class NotesTests(unittest.TestCase):
         self.empty = digest(b"")
 
     def add(self, **values):
-        return self.store.add({"title": "小想法", "content": "一段 **Markdown**", "tags": ["文学"], **values}, self.store.list()["revision"])
+        return self.store.add({"domains": ["日常"], "title": "小想法", "content": "一段 **Markdown**", "tags": ["文学"], **values}, self.store.list()["revision"])
 
     def test_read_does_not_initialize_any_data_and_honours_data_dir(self):
         self.assertEqual(self.store.list(), {"items": [], "revision": self.empty})
@@ -37,7 +37,7 @@ class NotesTests(unittest.TestCase):
     def test_crud_revision_noop_timestamp_and_backup(self):
         first = self.add()
         item = first["item"]
-        self.assertEqual(set(item), {"id", "title", "content", "tags", "updated_at"})
+        self.assertEqual(set(item), {"id", "title", "content", "domains", "tags", "updated_at"})
         self.assertTrue(item["updated_at"].endswith("Z"))
         unchanged = self.store.update(item["id"], {"title": " 小想法 "}, first["revision"])
         self.assertEqual(unchanged, first)
@@ -121,7 +121,7 @@ class NotesTests(unittest.TestCase):
         identifier = str(uuid.uuid4())
         raw = "---\ntitle: 思考标题\ntags: [文学, 随笔]\nid: " + identifier + "\ncustom: keep me\n---\n# Body heading\n\nText <script>alert(1)</script>\n"
         before = self.store.list()["revision"]
-        imported = self.store.import_markdown([{"name": "upload.md", "text": raw}], before)
+        imported = self.store.import_markdown([{"name": "upload.md", "text": raw}], before, domains=["日常"])
         item = imported["items"][0]
         self.assertEqual(item["id"], identifier)
         self.assertEqual(item["title"], "思考标题")
@@ -130,16 +130,16 @@ class NotesTests(unittest.TestCase):
         self.assertTrue(item["content"].endswith("# Body heading\n\nText <script>alert(1)</script>\n"))
         self.assertNotIn("id: " + identifier, item["content"])
         exported = self.store.export_markdown(identifier)
-        parsed = markdown_item({"name": "roundtrip.md", "text": exported["markdown"]})
-        self.assertEqual(parsed, {field: item[field] for field in ["id", "title", "content", "tags"]})
-        repeated = self.store.import_markdown([{"name": "roundtrip.md", "text": exported["markdown"]}], exported["revision"])
+        parsed = markdown_item({"name": "roundtrip.md", "text": exported["markdown"]}, default_domains=["日常"])
+        self.assertEqual(parsed, {field: item[field] for field in ["id", "title", "content", "domains", "tags"]})
+        repeated = self.store.import_markdown([{"name": "roundtrip.md", "text": exported["markdown"]}], exported["revision"], domains=["日常"])
         self.assertEqual(repeated["imported"], 0)
         self.assertEqual(repeated["revision"], exported["revision"])
 
     def test_markdown_date_typed_frontmatter_never_spoofs_edit_time(self):
         raw = "---\nupdated_at: 2000-01-01T00:00:00Z\ntags: [文学]\n---\n# New idea"
         with patch("core.notes.now", return_value="2026-12-02T10:00:00.000000Z"):
-            result = self.store.import_markdown([{"name": "idea.md", "text": raw}], self.empty)
+            result = self.store.import_markdown([{"name": "idea.md", "text": raw}], self.empty, domains=["日常"])
         self.assertEqual(result["items"][0]["updated_at"], "2026-12-02T10:00:00.000000Z")
         self.assertEqual(result["items"][0]["content"], "# New idea")
 
@@ -147,21 +147,21 @@ class NotesTests(unittest.TestCase):
         item = self.add(content="x" * MAX_CONTENT)["item"]
         exported = self.store.export_markdown(item["id"])["markdown"]
         self.assertGreater(len(exported), MAX_CONTENT)
-        imported = self.store.import_markdown([{"name": "roundtrip.md", "text": exported}], self.store.list()["revision"])
+        imported = self.store.import_markdown([{"name": "roundtrip.md", "text": exported}], self.store.list()["revision"], domains=["日常"])
         self.assertEqual(imported["imported"], 0)
-        parsed = markdown_item({"name": "roundtrip.md", "text": exported})
+        parsed = markdown_item({"name": "roundtrip.md", "text": exported}, default_domains=["日常"])
         self.assertEqual(parsed["content"], item["content"])
         # Escaped metadata can exceed 32K characters while the body is valid.
         heavy = self.add(title="T" * 500, content="z" * MAX_CONTENT,
                          tags=[str(i) + "\x01" * 195 for i in range(100)])["item"]
         raw = self.store.export_markdown(heavy["id"])["markdown"]
-        parsed = markdown_item({"name": "metadata.md", "text": raw})
+        parsed = markdown_item({"name": "metadata.md", "text": raw}, default_domains=["日常"])
         self.assertEqual(parsed["content"], heavy["content"])
         self.assertEqual(parsed["tags"], heavy["tags"])
         with self.assertRaises(ValidationError):
-            markdown_item({"name": "oversized-body.md", "text": "---\ntitle: valid\n---\n" + "x" * (MAX_CONTENT + 1)})
+            markdown_item({"name": "oversized-body.md", "text": "---\ntitle: valid\n---\n" + "x" * (MAX_CONTENT + 1)}, default_domains=["日常"])
         with self.assertRaises(ValidationError):
-            markdown_item({"name": "oversized-source.md", "text": "x" * 200_001})
+            markdown_item({"name": "oversized-source.md", "text": "x" * 200_001}, default_domains=["日常"])
 
     def test_false_zero_and_empty_list_frontmatter_are_rejected_atomically(self):
         before = self.store.list()["revision"]
@@ -170,17 +170,17 @@ class NotesTests(unittest.TestCase):
                 self.store.import_markdown([
                     {"name": "valid.md", "text": "# Valid"},
                     {"name": "invalid.md", "text": "---\n" + value + "\n---\nA body"},
-                ], before)
+                ], before, domains=["日常"])
             self.assertFalse(self.store.path.exists())
         # An explicitly empty YAML document is still a normal empty mapping.
-        value = markdown_item({"name": "empty-header.md", "text": "---\n---\n# Body"})
+        value = markdown_item({"name": "empty-header.md", "text": "---\n---\n# Body"}, default_domains=["日常"])
         self.assertEqual(value["content"], "# Body")
 
     def test_import_title_fallback_duplicate_skip_and_atomic_validation(self):
         files = [{"name": "filename.md", "text": "# Chosen heading\n\nBody"}, {"name": "Second.txt", "text": "No heading"}]
-        imported = self.store.import_markdown(files, self.empty)
+        imported = self.store.import_markdown(files, self.empty, domains=["日常"])
         self.assertEqual([item["title"] for item in imported["items"]], ["Chosen heading", "Second"])
-        repeated = self.store.import_markdown(files, imported["revision"])
+        repeated = self.store.import_markdown(files, imported["revision"], domains=["日常"])
         self.assertEqual(repeated["imported"], 0)
         self.assertEqual(repeated["revision"], imported["revision"])
         self.assertEqual([item["id"] for item in repeated["skipped"]], [item["id"] for item in imported["items"]])
@@ -193,12 +193,12 @@ class NotesTests(unittest.TestCase):
             [{"name": "a.md", "text": "x", "path": "/etc/passwd"}],
         ]:
             with self.assertRaises(ValidationError):
-                self.store.import_markdown(invalid, imported["revision"])
+                self.store.import_markdown(invalid, imported["revision"], domains=["日常"])
             self.assertEqual(self.store.path.read_bytes(), before)
         identity = str(uuid.uuid4())
         duplicate_ids = [{"name": name + ".md", "text": "---\nid: " + identity + "\n---\n" + name} for name in ["a", "b"]]
         with self.assertRaises(ValidationError):
-            self.store.import_markdown(duplicate_ids, imported["revision"])
+            self.store.import_markdown(duplicate_ids, imported["revision"], domains=["日常"])
 
     def test_import_limits_are_atomic_before_any_data_creation(self):
         for files in [
@@ -207,7 +207,7 @@ class NotesTests(unittest.TestCase):
             [{"name": "good.md", "text": "good"}, {"name": "bad.md", "text": True}],
         ]:
             with self.assertRaises(ValidationError):
-                self.store.import_markdown(files, self.empty)
+                self.store.import_markdown(files, self.empty, domains=["日常"])
             self.assertFalse(self.store.data_dir.exists())
 
     def test_corrupt_file_and_symlink_are_preserved(self):
@@ -232,10 +232,10 @@ class NotesTests(unittest.TestCase):
     def test_uuid_collision_and_wrong_revision_do_not_replace(self):
         first = self.add()
         with self.assertRaises(Conflict):
-            self.store.add({"id": first["item"]["id"], "title": "replace"}, first["revision"])
+            self.store.add({"domains": ["日常"], "id": first["item"]["id"], "title": "replace"}, first["revision"])
         self.assertEqual(self.store.get(first["item"]["id"])["item"], first["item"])
         with self.assertRaises(ValidationError):
-            self.store.add({"title": "bad revision"}, "invalid")
+            self.store.add({"domains": ["日常"], "title": "bad revision"}, "invalid")
 
     def test_export_literal_frontmatter_like_content_is_lossless(self):
         raw = "---\ninvalid: [\n---\nLiteral Markdown"
@@ -248,7 +248,7 @@ class NotesTests(unittest.TestCase):
         item = self.add(title="Actual note title", content=raw)["item"]
         exported = self.store.export_markdown(item["id"])
         self.assertTrue(exported["markdown"].endswith(raw))
-        parsed = markdown_item({"name": "export.md", "text": exported["markdown"]})
+        parsed = markdown_item({"name": "export.md", "text": exported["markdown"]}, default_domains=["日常"])
         self.assertEqual(parsed["title"], "Actual note title")
         self.assertEqual(parsed["content"], raw)
 
@@ -259,7 +259,7 @@ class NotesTests(unittest.TestCase):
             return result.returncode, json.loads(result.stdout)
         code, empty = call("--entity", "note", "list")
         self.assertEqual(code, 0)
-        payload = json.dumps({"title": "CLI note", "content": "**content**", "tags": ["文学"]})
+        payload = json.dumps({"domains": ["日常"], "title": "CLI note", "content": "**content**", "tags": ["文学"]})
         code, added = call("--entity", "note", "add", "--revision", empty["revision"], input=payload)
         self.assertEqual(code, 0)
         identifier = added["item"]["id"]
@@ -269,7 +269,7 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(call("--entity", "note", "delete", "--id", identifier, "--revision", empty["revision"])[0], 3)
         md = self.root / "Kept original.md"
         md.write_text("# Imported CLI\n\nraw", encoding="utf-8")
-        code, imported = call("notes-import", "--file", str(md), "--revision", added["revision"])
+        code, imported = call("notes-import", "--file", str(md), "--domain", "general", "--revision", added["revision"])
         self.assertEqual(code, 0)
         self.assertEqual(imported["imported"], 1)
         self.assertEqual(md.read_text(encoding="utf-8"), "# Imported CLI\n\nraw")

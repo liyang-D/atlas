@@ -23,9 +23,9 @@ class ReferencesTests(unittest.TestCase):
         self.store=Store(PROJECT,data_dir=self.data);self.notes=NotesStore(PROJECT,data_dir=self.data)
         self.refs=ReferencesStore(PROJECT,data_dir=self.data,config_path=self.config)
     def journal(self,title='开发记录',duration=60):
-        return self.store.add('journal',{'date':'2026-12-03','text':'实际开发','title':title,'durationMinutes':duration},self.store.snapshot()['revision'])['item']
+        return self.store.add('journal',{"domains": ["日常"], 'date':'2026-12-03','text':'实际开发','title':title,'durationMinutes':duration},self.store.snapshot()['revision'])['item']
     def note(self,title='一个想法'):
-        return self.notes.add({'title':title,'content':'# 原文\n\n保持 Markdown。'},self.notes.list()['revision'])['item']
+        return self.notes.add({"domains": ["日常"], 'title':title,'content':'# 原文\n\n保持 Markdown。'},self.notes.list()['revision'])['item']
     def revision(self):return self.refs.list()['revision']
     def protected(self):
         return {n:(self.data/n).read_bytes() if (self.data/n).exists() else None for n in ['atlas.json','notes.json','reviews.json']}
@@ -50,7 +50,7 @@ class ReferencesTests(unittest.TestCase):
         rev=self.revision();self.assertEqual('更名',self.refs.list(journal_id=j1['id'])['items'][0]['journal']['title']);self.assertEqual(rev,self.revision())
     def test_timeline_summary_keeps_actual_date_known_zero_and_unknown_duration(self):
         n=self.note();journals=[self.journal('精确时长',25+15/60),self.journal('零分钟',0),self.journal('未记录',None)]
-        legacy=self.store.add('journal',{'date':'2026-11-29','text':'旧记录未写时长'},self.store.snapshot()['revision'])['item'];journals.append(legacy)
+        legacy=self.store.add('journal',{'domains':['general'],'date':'2026-11-29','text':'旧记录未写时长'},self.store.snapshot()['revision'])['item'];journals.append(legacy)
         before=self.protected()
         for journal in journals:self.refs.link(journal['id'],n['id'],self.revision())
         raw=self.refs.path.read_bytes();revision=self.revision()

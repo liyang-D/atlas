@@ -20,7 +20,7 @@ class LinkedActivityAPITests(unittest.TestCase):
     def seed(self):
         store = Store(PROJECT, data_dir=self.data)
         added = store.add('collection', {
-            'title': '临时播客测试', 'status': 'in_progress', 'kind': '播客',
+            'domains': ['reading'], 'title': '临时播客测试', 'status': 'in_progress', 'kind': '播客',
             'progress': {'current': 3661, 'total': 7200, 'unit': 'second'},
         }, store.snapshot()['revision'])
         document = {'schema': 'atlas-activity/v1', 'id': str(uuid.uuid4()),
@@ -52,7 +52,7 @@ class LinkedActivityAPITests(unittest.TestCase):
         self.assertEqual([], store.list('journal')['items'])
         status, schema = self.request('GET', '/api/activity/schema')
         self.assertEqual(200, status)
-        self.assertEqual('atlas-activity/v1', schema['properties']['schema']['const'])
+        self.assertEqual('atlas-activity/v2', schema['properties']['schema']['const'])
 
     def test_http_rejects_invalid_and_untrusted_without_mutating(self):
         store, added, document = self.seed()

@@ -17,15 +17,17 @@ import yaml
 from .search import matches as search_matches
 from .store import Conflict, NotFound, Store, ValidationError, decode_json, digest, now, selected_tags, string_list, uuid_value
 
-SCHEMA = "atlas-notes/v1"
+from .taxonomy import input_taxonomy, legacy_taxonomy, selected_domains, tags_value
+
+SCHEMA = "atlas-notes/v2"
 MAX_CONTENT = 100_000
 # Export adds system metadata on top of a full-size Markdown body.
 MAX_MARKDOWN_SOURCE = MAX_CONTENT + 100_000
 MAX_IMPORT_BYTES = 1_000_000
 MAX_IMPORT_FILES = 50
-FIELDS = {"id", "title", "content", "tags", "updated_at"}
-EDITABLE = {"title", "content", "tags"}
-FRONTMATTER_FIELDS = {"id", "title", "tags", "updated_at"}
+FIELDS = {"id", "title", "content", "domains", "tags", "updated_at"}
+EDITABLE = {"title", "content", "domains", "tags"}
+FRONTMATTER_FIELDS = {"id", "title", "domains", "domain", "tags", "updated_at"}
 
 
 class NoteLoader(yaml.SafeLoader):
@@ -65,11 +67,12 @@ def _tags(value):
 
 
 def _editable(values):
+    values = input_taxonomy(values)
     title = _text(values.get("title", ""), "title", 500).strip()
     content = _text(values.get("content", ""), "content", MAX_CONTENT)
     if not title and not content.strip():
         raise ValidationError("请填写便签标题或内容。")
-    return {"title": title, "content": content, "tags": _tags(values.get("tags", []))}
+    return {"title": title, "content": content, "domains": values["domains"], "tags": tags_value(_tags(values.get("tags", [])), values["domains"])}
 
 
 def _validate_stored(item):
@@ -111,7 +114,7 @@ def _frontmatter(source):
     return values, "".join(lines[closing + 1:]), True
 
 
-def markdown_item(file):
+def markdown_item(file, default_domains=None):
     if not isinstance(file, dict) or set(file) != {"name", "text"}:
         raise ValidationError("每个 Markdown 文件使用 name、text 字段。")
     name = _text(file["name"], "name", 1000)
@@ -136,7 +139,10 @@ def markdown_item(file):
     unknown = {key: value for key, value in metadata.items() if key not in FRONTMATTER_FIELDS}
     if has_header and unknown:
         body = "---\n" + yaml.safe_dump(unknown, allow_unicode=True, sort_keys=False).rstrip() + "\n---\n" + body
-    values = _editable({"title": title, "content": body, "tags": tags})
+    if "domains" in metadata and "domain" in metadata:
+        raise ValidationError('请只使用 domains，不同时提交 domain。')
+    domain_values = ({"domains": metadata["domains"]} if "domains" in metadata else {"domain": metadata["domain"]} if "domain" in metadata else {"domains": default_domains} if default_domains is not None else {})
+    values = _editable({"title": title, "content": body, "tags": tags, **domain_values})
     return {"id": identifier, **values}
 
 
@@ -156,8 +162,10 @@ class NotesStore:
         raw = self.path.read_bytes()
         document = decode_json(raw)
         if (not isinstance(document, dict) or set(document) != {"schema", "items"}
-                or document.get("schema") != SCHEMA or not isinstance(document.get("items"), list)):
+                or document.get("schema") not in {SCHEMA, "atlas-notes/v1"} or not isinstance(document.get("items"), list)):
             raise ValidationError("便签数据 schema 无效，原文件未被更改。")
+        if document["schema"] == "atlas-notes/v1":
+            document = {"schema": SCHEMA, "items": [legacy_taxonomy(item) for item in document["items"]]}
         seen = set()
         for item in document["items"]:
             _validate_stored(item)
@@ -166,20 +174,22 @@ class NotesStore:
             seen.add(item["id"])
         return document, digest(raw), raw
 
-    def list(self, q="", tags=None, order="desc", **kwargs):
+    def list(self, q="", tags=None, order="desc", domains=None, **kwargs):
         # 'tag' is an optional compatibility spelling for the shared HTTP filters.
         if set(kwargs) - {"tag"}:
             raise ValidationError("便签筛选字段无效。")
         if tags is not None and "tag" in kwargs:
             raise ValidationError("请只使用 tags 或 tag。")
         tags = selected_tags(tags if tags is not None else kwargs.get("tag", []))
+        domains = selected_domains(domains or [])
         q = _text(q, "q", 2000).casefold().strip()
         if order not in {"asc", "desc"}:
             raise ValidationError("便签时间顺序使用 asc 或 desc。")
         document, revision, _ = self._read()
         items = [item for item in document["items"]
-                 if (not q or search_matches(item["title"] + "\n" + item["content"] + "\n" + "\n".join(item["tags"]), q))
-                 and all(tag in item["tags"] for tag in tags)]
+                 if (not q or search_matches(item["title"] + "\n" + item["content"] + "\n" + "\n".join(item["tags"] + item["domains"]), q))
+                 and all(tag in item["tags"] for tag in tags)
+                 and (not domains or set(domains).intersection(item["domains"]))]
         items.sort(key=lambda item: (datetime.fromisoformat(item["updated_at"].replace("Z", "+00:00")), item["id"]), reverse=order == "desc")
         return {"items": deepcopy(items), "revision": revision}
 
@@ -235,6 +245,8 @@ class NotesStore:
             return {**deepcopy(result), "revision": digest(raw)}
 
     def add(self, item, revision):
+        if isinstance(item, dict):
+            item = input_taxonomy(item)
         if not isinstance(item, dict) or set(item) - (EDITABLE | {"id"}):
             raise ValidationError("便签新增只支持 id、title、content、tags。")
         values = _editable(item)
@@ -250,6 +262,8 @@ class NotesStore:
 
     def update(self, identifier, changes, revision):
         identifier = uuid_value(identifier)
+        if isinstance(changes, dict):
+            changes = input_taxonomy(changes, required=False)
         if not isinstance(changes, dict) or set(changes) - EDITABLE:
             raise ValidationError("便签修改只支持 title、content、tags。")
 
@@ -275,7 +289,7 @@ class NotesStore:
             return {"deleted": identifier}, True
         return self._write(revision, mutation)
 
-    def import_markdown(self, files, revision):
+    def import_markdown(self, files, revision, domains=None):
         if not isinstance(files, list) or not files or len(files) > MAX_IMPORT_FILES:
             raise ValidationError("每次上传 1 至 50 个 Markdown 文件。")
         try:
@@ -284,18 +298,18 @@ class NotesStore:
             raise ValidationError("Markdown 文件应为有效 UTF-8 文字。") from exc
         if size > MAX_IMPORT_BYTES:
             raise ValidationError("每批 Markdown 总大小不能超过 1 MB。")
-        incoming = [markdown_item(file) for file in files]
+        incoming = [markdown_item(file, domains) for file in files]
         ids = [item["id"] for item in incoming]
         if len(set(ids)) != len(ids):
             raise ValidationError("同批 Markdown 的便签 ID 重复。")
 
         def mutation(document):
             known = {item["id"] for item in document["items"]}
-            signatures = {(item["title"], item["content"], tuple(item["tags"])): item["id"] for item in document["items"]}
+            signatures = {(item["title"], item["content"], tuple(item["tags"]), tuple(item["domains"])): item["id"] for item in document["items"]}
             added, skipped = [], []
             stamp = now()
             for item, file in zip(incoming, files):
-                signature = (item["title"], item["content"], tuple(item["tags"]))
+                signature = (item["title"], item["content"], tuple(item["tags"]), tuple(item["domains"]))
                 if item["id"] in known or signature in signatures:
                     skipped.append({"name": file["name"], "id": item["id"] if item["id"] in known else signatures[signature], "reason": "已存在"})
                     continue
@@ -318,6 +332,6 @@ class NotesStore:
         # Only headers kept by the importer (unknown keys only) are mergeable.
         if FRONTMATTER_FIELDS.intersection(metadata):
             metadata, body, has_header = {}, item["content"], False
-        metadata.update({field: item[field] for field in ("id", "title", "tags", "updated_at")})
+        metadata.update({field: item[field] for field in ("id", "title", "domains", "tags", "updated_at")})
         markdown = "---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False).rstrip() + "\n---\n" + (body if has_header else item["content"])
         return {**result, "markdown": markdown}

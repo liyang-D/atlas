@@ -49,6 +49,7 @@ class SummaryTests(unittest.TestCase):
         self.sources = Sources(self.root)
 
     def add(self, entity='journal', **item):
+        if "domain" not in item: item.setdefault("domains", ["日常"])
         return self.store.add(entity, item, self.store.snapshot()['revision'])['item']
 
     def state(self):
@@ -68,8 +69,8 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual({first['id'], last['id'], unknown['id']}, {item['id'] for item in result['activities']})
         self.assertIsNone(next(item for item in result['activities'] if item['id'] == unknown['id'])['durationMinutes'])
         self.assertEqual(7, len(result['days']))
-        self.assertEqual({'date': '2026-11-24', 'count': 0, 'minutes': 0, 'knownDurationCount': 0}, result['days'][1])
-        self.assertEqual({'date': '2026-11-29', 'count': 2, 'minutes': 420, 'knownDurationCount': 1}, result['days'][-1])
+        self.assertEqual({'date': '2026-11-24', 'count': 0, 'minutes': 0, 'knownDurationCount': 0, 'domains': []}, result['days'][1])
+        self.assertEqual({'date': '2026-11-29', 'count': 2, 'minutes': 420, 'knownDurationCount': 1, 'domains': [{'domain':'travel','count':1,'minutes':420,'knownDurationCount':1}, {'domain':'reading','count':1,'minutes':0,'knownDurationCount':0}]}, result['days'][-1])
         reading = next(item for item in result['domains'] if item['domain'] == 'reading')
         self.assertEqual({'domain': 'reading', 'count': 2, 'minutes': 90, 'knownDurationCount': 1}, reading)
         self.assertEqual(original, self.state())
@@ -221,7 +222,7 @@ class ReviewStoreTests(unittest.TestCase):
 
     def test_stable_period_key_clear_text_backups_and_original_atlas_untouched(self):
         atlas = Store(self.root)
-        atlas.add('journal', {'date': '2026-11-30', 'text': '原来的日记'}, atlas.snapshot()['revision'])
+        atlas.add('journal', {"domains": ["日常"], 'date': '2026-11-30', 'text': '原来的日记'}, atlas.snapshot()['revision'])
         original_atlas = atlas.path.read_bytes()
         first = self.save('第一版')
         original = self.store.path.read_bytes()

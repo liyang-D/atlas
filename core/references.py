@@ -114,7 +114,7 @@ class ReferencesStore:
         elif item.get('readonly'):
             duration /= 60_000
         return {'id': identifier, 'title': title, 'date': item.get('date'),
-                'domain': item.get('domain'), 'durationMinutes': duration,
+                'domains': item.get('domains', []), 'durationMinutes': duration,
                 'readonly': bool(item.get('readonly')), 'missing': False}
 
     @staticmethod
@@ -122,7 +122,7 @@ class ReferencesStore:
         if item is None:
             return {'id': identifier, 'title': '已删除或暂不可用的便签', 'missing': True}
         return {'id': identifier, 'title': item.get('title') or '未命名便签',
-                'updated_at': item.get('updated_at'), 'missing': False}
+                'updated_at': item.get('updated_at'), 'domains': item.get('domains', []), 'missing': False}
 
     def _decorate(self, edges):
         if not edges:

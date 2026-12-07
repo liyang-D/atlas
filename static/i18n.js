@@ -35,7 +35,7 @@
     '清空':'Clear','清空日期':'Clear dates','状态':'Status','用时（分钟，可选）':'Time (minutes, optional)',
     '用逗号分隔':'Separate with commas','看板':'Board','看板视图':'Board view','确认导入':'Import',
     '秒（时长）':'Seconds (duration)','章':'Chapters','笔记':'Notes','类别':'Category',
-    '粘贴 atlas-import/v1 格式的 JSON；每条记录需要唯一 UUID。':'Paste atlas-import/v1 JSON. Each item needs a unique UUID.',
+    '粘贴 atlas-import/v2 格式的 JSON；每条记录需要唯一 UUID。':'Paste atlas-import/v2 JSON. Each item needs a unique UUID.',
     '编辑':'Edit','网格':'Grid','网格视图':'Grid view','自定义':'Custom','范围':'Scope','记录':'Entry',
     '记录日历，点击每日格子查看当天，点击空白返回本周':'Activity calendar. Select a day; select a gap to return to the week.',
     '讲、次、节…':'Lessons, sessions…','调整侧栏宽度':'Resize sidebar','资料':'Sources',
@@ -43,10 +43,15 @@
     '进行中':'In progress','选择 JSON 文件':'Choose a JSON file',
     '选择 JSON 文件或粘贴内容，再校验预览。每批最多 500 条、1 MB，只新增记录；已有 ID 跳过，不覆盖。':'Choose a JSON file or paste content, then preview. Up to 500 items / 1 MB. Existing IDs are skipped, never overwritten.',
     '选择一个条目':'Select an item','选择文件或粘贴 JSON':'Choose a file or paste JSON','链接':'Links','集':'Episodes','页':'Pages',
-    '页面':'Pages','领域':'Domain','领域用时':'Time by domain','颜色深浅对应数量：0、1、2、3、4项及以上':'Colour intensity: 0, 1, 2, 3, 4 or more items',
+    '页面':'Pages','领域可交叉，不相加':'Domains overlap; totals are not additive','领域':'Domains','领域（必填，可多选）':'Domains (required, select one or more)','领域用时':'Time by domain','颜色深浅对应数量：0、1、2、3、4项及以上':'Colour intensity: 0, 1, 2, 3, 4 or more items',
     '请先保存或取消当前修改，再切换语言。':'Save or cancel your current changes before switching language.',
     '语言设置未能保存，请重试。':'Language could not be saved. Please try again.',
     '暂时无法切换语言。':'Language could not be changed.',
+    '领域应为非空的单行文字。':'Domains must be non-empty, single-line text.',
+    '请至少选择一个领域；domains 使用非空文字数组。':'Choose at least one domain; domains must be a non-empty array of text.',
+    '请至少选择一个领域；缺少 domains。':'Choose at least one domain; the domains field is missing.',
+    '请只使用 domains，不同时提交 domain。':'Use domains only; do not also provide domain.',
+    'domain 领域筛选使用文字或文字数组。':'Domain filters must use text or an array of text.',
   });
   let context = null;
   try { const value = sessionStorage.getItem('atlas-language-context'); sessionStorage.removeItem('atlas-language-context'); if (value) { const parsed = JSON.parse(value); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) context = parsed; } } catch (_) { /* Storage may be unavailable; language still works. */ }
@@ -59,6 +64,7 @@
       [/^(.+) 应为非负有限数字或 null。$/, '$1 must be a non-negative number or null.'],
       [/^(.+) 使用 YYYY-MM-DD。$/, '$1 must use YYYY-MM-DD.'], [/^(.+) 不是有效日期。$/, '$1 is not a valid date.'],
       [/^(.+) 应为列表。$/, '$1 must be a list.'], [/^(.+) 应为 UUID。$/, '$1 must be a UUID.'],
+      [/^(.+) 是领域，请放在领域中，不重复作为标签。$/, '$1 is a domain. Add it to domains rather than tags.'],
       [/^条目不存在：(.*)$/, 'Item not found: $1'], [/^便签不存在：(.*)$/, 'Note not found: $1'],
       [/^请求失败（(\d+)）$/, 'Request failed ($1)'],
     ];

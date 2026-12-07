@@ -26,6 +26,7 @@ class TagFilterTests(unittest.TestCase):
         self.store = Store(self.root, data_dir=self.root / 'data')
 
     def add(self, entity, payload):
+        if 'domain' not in payload and 'domains' not in payload: payload={**payload,'domains':['general']}
         return self.store.add(entity, payload, self.store.snapshot()['revision'])['item']
 
     def cli(self, *args):

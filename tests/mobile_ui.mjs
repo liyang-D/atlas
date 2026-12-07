@@ -22,7 +22,7 @@ const ids=new Map(),requests=[],opened=[],scrolls=[],windowListeners={},motions=
 const get=id=>{if(!ids.has(id)){const element=new Element();element.id=id;ids.set(id,element);}return ids.get(id);};
 const media={matches:true,listeners:{},addEventListener(name,callback){this.listeners[name]=callback;}};
 let allowLeave=true,inactive=false;
-const base={kind:'书籍',status:'in_progress',progress:{current:4,total:10,unit:'chapter'},tags:['文学'],links:[],sourceRefs:[],notes:'已有笔记',favourite:false,reviewed:'unknown'};
+const base={domains:['阅读'],kind:'书籍',status:'in_progress',progress:{current:4,total:10,unit:'chapter'},tags:['文学'],links:[],sourceRefs:[],notes:'已有笔记',favourite:false,reviewed:'unknown'};
 let collections=[{...base,id:'c',title:'测试书籍',created_at:'2026-11-29T12:00:00Z'}];
 let journals=[{id:'j',title:'测试日记',date:'2026-11-29',text:'今天的记录',domain:'阅读',tags:['文学'],links:[],sourceRefs:[]}];
 const sources=[{sourceRef:'fixture:1',title:'只读资料',domain:'reading',summary:'示例摘要',links:[{label:'参考网页',uri:'https://example.com/article'},{label:'本地笔记',uri:'/tmp/atlas-example/note.md'}]}];
@@ -71,7 +71,7 @@ assert.equal(motions.at(-1),'item-list','Back animates the visible library, not 
 
 // The compact + uses the same revision-checked editor and protects drafts on Back.
 get('mobile-new').listeners.click();await settle();
-assert.equal(context.unit.state.editing,'new');get('journal-text').value='手机草稿';
+assert.equal(context.unit.state.editing,'new');get('journal-text').value='手机草稿';get('item-domains').value='阅读';
 allowLeave=false;const beforeBack=requests.length,beforeBlockedMotion=motions.length;await get('mobile-back').listeners.click();
 assert.equal(context.unit.state.editing,'new');assert.equal(get('journal-text').value,'手机草稿');assert.equal(requests.length,beforeBack);
 assert.equal(motions.length,beforeBlockedMotion,'draft rejection does not animate');

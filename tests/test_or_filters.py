@@ -18,6 +18,7 @@ class OrFilterTests(unittest.TestCase):
         self.store = Store(self.root, data_dir=self.root / 'data')
 
     def add(self, entity, **item):
+        if 'domain' not in item and 'domains' not in item: item['domains']=['general']
         return self.store.add(entity, item, self.store.snapshot()['revision'])['item']
 
     def files(self):

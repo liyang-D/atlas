@@ -12,6 +12,7 @@ import yaml
 
 from .search import matches as search_matches
 from .store import selected_tags, selected_values
+from .taxonomy import input_taxonomy, selected_domains, item_domains
 
 
 class UniqueLoader(yaml.SafeLoader):
@@ -40,6 +41,18 @@ def strings(values):
     return list(dict.fromkeys(value.strip() for value in values if value.strip()))
 
 
+def _source_domains(source, values=None):
+    """Explicit record metadata overrides configured domains; sources stay read-only."""
+    values = values or {}
+    if 'domains' in values or 'domain' in values:
+        supplied = {key: values[key] for key in ('domains', 'domain') if key in values}
+    elif 'domains' in source or 'domain' in source:
+        supplied = {key: source[key] for key in ('domains', 'domain') if key in source}
+    else:
+        supplied = {'domains': ['general']}
+    return input_taxonomy(supplied)['domains']
+
+
 class Sources:
     def __init__(self, root, config_path=None):
         self.root = Path(root)
@@ -66,7 +79,7 @@ class Sources:
     def scan(self, query=None):
         query = query or {}
         tags = selected_tags(query.get('tag', ''))
-        domains = selected_values(query.get('domain', ''), 'domain')
+        domains = selected_domains(query.get('domain', ''))
         records, warnings, summaries = [], [], []
         identifiers = set()
         for source in self.config.get('sources', []):
@@ -74,7 +87,7 @@ class Sources:
                 warnings.append('存在格式无效的来源配置。')
                 continue
             identifier = source.get('id')
-            summary = {'id': identifier, 'domain': source.get('domain', 'other'),
+            summary = {'id': identifier, 'domains': _source_domains(source),
                        'enabled': bool(source.get('enabled')), 'available': False}
             summaries.append(summary)
             if not summary['enabled']:
@@ -121,7 +134,7 @@ class Sources:
         if query.get('q'):
             records = [item for item in records if search_matches(json.dumps(item, ensure_ascii=False, default=str), query['q'])]
         if domains:
-            records = [item for item in records if item['domain'] in domains]
+            records = [item for item in records if set(domains).intersection(item_domains(item))]
         return {'records': records, 'warnings': warnings, 'sources': summaries}
 
     def _markdown(self, source, path):
@@ -145,7 +158,7 @@ class Sources:
                  if key.endswith('_on') or key.endswith('_at') or key == 'file_date'}
         plain = re.sub(r'[#>*_`\[\]]', '', body).strip()
         plain = re.sub(r'\s+', ' ', plain)
-        return {'id': identifier, 'sourceId': source['id'], 'domain': source.get('domain', 'other'),
+        return {'id': identifier, 'sourceId': source['id'], 'domains': _source_domains(source, metadata),
                 'title': title, 'dates': dates, 'tags': strings(metadata.get('tags', [])),
                 'summary': plain[:320], 'links': [{'label': '原始笔记', 'uri': str(path), 'relation': 'note'}],
                 'sourceRef': source['id'] + ':' + identifier,
@@ -160,7 +173,7 @@ class Sources:
         for item in data['records']:
             if not isinstance(item, dict) or not isinstance(item.get('id'), str) or not isinstance(item.get('title'), str):
                 raise ValueError('导出条目缺少 id 或标题。')
-            result.append({**item, 'sourceId': source['id'], 'domain': source.get('domain', 'other'),
+            result.append({**{key: value for key, value in item.items() if key != 'domain'}, 'sourceId': source['id'], 'domains': _source_domains(source, item),
                            'sourceRef': source['id'] + ':' + item['id'], 'dates': item.get('dates', {}),
                            'tags': strings(item.get('tags', [])), 'summary': item.get('summary', ''),
                            'links': item.get('links', []), 'details': item.get('details', {})})
@@ -191,14 +204,12 @@ class Sources:
                 raise ValueError('durationMinutes must be non-negative or null.')
             if duration is not None and duration < threshold:
                 continue
-            domain = activity.get('domain', source.get('domain', 'general'))
-            if not isinstance(domain, str) or not domain:
-                raise ValueError('Activity domain must be text.')
+            domains = _source_domains(source, activity)
             text = activity.get('text', '')
             if not isinstance(text, str):
                 raise ValueError('Activity text must be text.')
             # Dates and durations are supplied facts, never inferred from file times.
-            result.append({'id': identifier, 'sourceId': source['id'], 'domain': domain,
+            result.append({'id': identifier, 'sourceId': source['id'], 'domains': domains,
                 'title': title, 'dates': {'recorded_on': date}, 'tags': strings(activity.get('tags', [])),
                 'summary': text, 'links': links_value(activity.get('links', [])),
                 'sourceRef': source['id'] + ':' + identifier,
@@ -214,7 +225,7 @@ class Sources:
                 continue
             duration = detail.get('durationMinutes')
             result.append({'id': record['sourceRef'], 'date': detail['date'], 'title': record['title'],
-                'text': detail['text'], 'domain': record['domain'], 'tags': record['tags'],
+                'text': detail['text'], 'domains': item_domains(record), 'tags': record['tags'],
                 'links': record['links'], 'sourceRefs': [record['sourceRef']],
                 'sourceRef': record['sourceRef'], 'readonly': True,
                 'duration_seconds': duration * 60 if duration is not None else None,

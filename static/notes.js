@@ -8,6 +8,16 @@
   "便签": "Notes",
   "搜索便签": "Search notes",
   "标签": "Tags",
+  "领域": "Domains",
+  "领域（必填）": "Domains (required)",
+  "便签领域": "Note domains",
+  "添加领域": "Add domains",
+  "任一匹配": "Match any",
+  "请选择至少一个领域。": "Choose at least one domain.",
+  "上传领域": "Upload domains",
+  "文件自有领域优先": "Domains in each file take precedence",
+  "选择文件": "Choose files",
+  "取消上传": "Cancel upload",
   "全部": "All",
   "全部包含": "Match all",
   "便签时间排序": "Sort notes by edit time",
@@ -86,7 +96,8 @@
   const unique = values => [...new Set(values.filter(value => typeof value === 'string' && value.trim()).map(value => value.trim()))];
   const parseTags = value => unique(String(value || '').split(/[,，\n]/).map(tag => tag.replace(/^#+\s*/, '').trim()));
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
-  const values = item => ({title:item?.title || '', content:item?.content || '', tags:[...(item?.tags || [])]});
+  const recordDomains = item => unique(Array.isArray(item?.domains) ? item.domains : item?.domain ? [item.domain] : []);
+  const values = item => ({title:item?.title || '', content:item?.content || '', domains:recordDomains(item), tags:[...(item?.tags || [])]});
   function element(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -181,9 +192,9 @@
 
   function create(root, options) {
     if (!root || typeof options?.api !== 'function') throw new Error(t('便签需要页面容器和 API。'));
-    let shown=false,dead=false,items=[],revision=null,tags=[],filterTags=[],query='',order='desc',loadEpoch=0;
+    let shown=false,dead=false,items=[],revision=null,tags=[],domains=[],filterDomains=[],filterTags=[],query='',order='desc',loadEpoch=0;
     let current=null,draftID=null,baseline=values(null),editing=false,saving=null,operation=false,blocked=false,error=null,conflictLatest=null;
-    let saveTimer,searchTimer,lastSaveFailure=null,operationPromise=null,tagSignature='',boardSignature='';
+    let saveTimer,searchTimer,lastSaveFailure=null,operationPromise=null,tagSignature='',domainSignature='',boardSignature='';
     let view='grid',viewTouched=false,preferenceRead=null,preferenceSave=Promise.resolve();
     const globalDisposers=[];
     const shell=element('section','notes-workspace');shell.setAttribute('aria-label',t('便签'));
@@ -191,6 +202,9 @@
     search.type='search';search.placeholder=t('搜索便签');search.setAttribute('aria-label',t('搜索便签'));search.maxLength=300;
     const tagPicker=element('details','notes-tag-picker'),tagSummary=element('summary'),tagLabel=element('span','',t('标签')),tagCount=element('span','notes-tag-count',t('全部')),tagRule=element('span','filter-rule',t('全部包含'));
     tagSummary.append(tagLabel,tagCount,tagRule);tagPicker.append(tagSummary);const tagOptions=element('div','notes-tag-options');tagPicker.append(tagOptions);
+    const domainPicker=element('details','notes-tag-picker notes-domain-picker'),domainSummary=element('summary'),domainCount=element('span','notes-tag-count',t('全部'));
+    domainSummary.append(element('span','',t('领域')),domainCount,element('span','filter-rule filter-rule-any',t('任一匹配')));domainPicker.append(domainSummary);
+    const domainOptions=element('div','notes-tag-options');domainPicker.append(domainOptions);
     const sort=element('select','notes-sort');sort.setAttribute('aria-label',t('便签时间排序'));
     for(const [value,label] of [['desc',t('最近编辑')],['asc',t('最早编辑')]]) {const opt=element('option','',label);opt.value=value;sort.append(opt);}sort.value='desc';
     function button(label,cls,action) {const node=element('button',cls,label);node.type='button';node.addEventListener('click',action);return node;}
@@ -205,10 +219,14 @@
     const viewSwitch=element('div','notes-view-switch');viewSwitch.setAttribute('role','group');viewSwitch.setAttribute('aria-label',t('便签视图'));
     const gridView=actionButton(t('网格视图'),'notes-view-button',()=>setView('grid'),'grid'),listView=actionButton(t('列表视图'),'notes-view-button',()=>setView('list'),'list');
     viewSwitch.append(gridView,listView);
-    const upload=actionButton(t('上传'),'notes-toolbar-button',()=>files.click(),'upload'),add=actionButton(t('新增'),'notes-toolbar-button notes-add',()=>openNew(),'add');
+    const upload=actionButton(t('上传'),'notes-toolbar-button',()=>{uploadOptions.hidden=!uploadOptions.hidden;if(!uploadOptions.hidden)uploadDomainsEditor?.focus();},'upload'),add=actionButton(t('新增'),'notes-toolbar-button notes-add',()=>openNew(),'add');
     const files=element('input','notes-file');files.type='file';files.accept='.md,.markdown,.txt,text/markdown,text/plain';files.multiple=true;files.hidden=true;files.setAttribute('aria-label',t('上传 Markdown 便签'));
     const count=element('span','notes-count');
-    toolbar.append(search,tagPicker,sort,viewSwitch,count,upload,add,files);
+    toolbar.append(search,domainPicker,tagPicker,sort,viewSwitch,count,upload,add,files);
+    const uploadOptions=element('div','notes-upload-options');uploadOptions.hidden=true;
+    const uploadLabel=element('label','',t('上传领域')),uploadDomains=element('input','notes-upload-domains');uploadDomains.id='notes-upload-domains';uploadLabel.setAttribute('for',uploadDomains.id);uploadDomains.setAttribute('aria-label',t('上传领域'));uploadDomains.autocomplete='off';uploadLabel.title=t('文件自有领域优先');
+    const chooseFiles=button(t('选择文件'),'notes-toolbar-button',()=>files.click()),cancelUpload=button('×','notes-toolbar-button',()=>{uploadOptions.hidden=true;});cancelUpload.setAttribute('aria-label',t('取消上传'));
+    uploadOptions.append(uploadLabel,uploadDomains,chooseFiles,cancelUpload);
     const board=element('div','notes-board');board.setAttribute('role','list');board.setAttribute('aria-label',t('便签板'));
     function setView(next,persist=true) {
       if(next!=='grid'&&next!=='list')return;
@@ -226,7 +244,7 @@
     const notice=element('p','notes-notice');notice.hidden=true;notice.setAttribute('role','status');
     const empty=element('div','notes-empty');empty.hidden=true;
     const emptyLabel=element('p','',t('还没有便签')),emptyAdd=button(t('写一条'),'notes-empty-add',()=>openNew());empty.append(emptyLabel,emptyAdd);
-    browse.append(toolbar,notice,board,empty);
+    browse.append(toolbar,uploadOptions,notice,board,empty);
     const editor=element('section','notes-editor');editor.hidden=true;editor.setAttribute('aria-label',t('便签内容'));
     const editorHead=element('header','notes-editor-header'),back=actionButton(t('返回便签'),'notes-back',()=>leaveEditor(),'back'),editorActions=element('div','notes-editor-actions');
     const updated=element('time','notes-updated'),status=element('span','notes-save-status');status.setAttribute('role','status');
@@ -236,11 +254,13 @@
     const titleInput=element('input','notes-title-input');titleInput.type='text';titleInput.placeholder=t('标题');titleInput.setAttribute('aria-label',t('便签标题'));titleInput.maxLength=500;
     const tagsWrap=element('div','notes-editor-tags'),tagsLabel=element('label','',t('标签')),tagsInput=element('input','notes-tags-input');
     tagsLabel.setAttribute('for','notes-item-tags');tagsInput.id='notes-item-tags';tagsInput.setAttribute('aria-label',t('便签标签'));tagsInput.setAttribute('list','notes-tag-suggestions');tagsInput.placeholder=t('用逗号分隔');tagsInput.autocomplete='off';tagsWrap.append(tagsLabel,tagsInput);
+    const domainsWrap=element('div','notes-editor-tags notes-editor-domains'),domainsLabel=element('label','',t('领域（必填）')),domainsInput=element('input','notes-domains-input');
+    domainsLabel.setAttribute('for','notes-item-domains');domainsInput.id='notes-item-domains';domainsInput.setAttribute('aria-label',t('便签领域'));domainsInput.setAttribute('aria-required','true');domainsInput.autocomplete='off';domainsWrap.append(domainsLabel,domainsInput);
     const suggestions=element('datalist');suggestions.id='notes-tag-suggestions';
     const text=element('textarea','notes-content-input');text.setAttribute('aria-label',t('Markdown 正文'));text.placeholder=t('记下一点想法…');text.maxLength=MAX_CONTENT;text.spellcheck=false;
     const preview=element('article','notes-prose');preview.setAttribute('aria-label',t('Markdown 预览'));
     const heading=element('h2','notes-reading-title'),readingTags=element('div','notes-reading-tags');
-    const fields=element('div','notes-edit-fields');fields.append(titleInput,tagsWrap,text);
+    const fields=element('div','notes-edit-fields');fields.append(titleInput,domainsWrap,tagsWrap,text);
     const reading=element('div','notes-reading');reading.append(heading,readingTags,preview);
     const conflict=element('section','notes-conflict');conflict.hidden=true;
     const conflictTitle=element('strong','',t('这条便签已在别处修改')),conflictBody=element('pre','notes-conflict-latest'),conflictActions=element('div','notes-conflict-actions');
@@ -252,19 +272,36 @@
     const references=window.AtlasReferences?.create(referenceHost,{type:'note',api:options.api,onOpen:(_type,item)=>options.openJournal?.(item),onBusy:()=>notify()});
     detailLayout.append(detailContent,referenceHost);editor.append(editorHead,detailLayout,suggestions);shell.append(browse,editor);root.replaceChildren(shell);
     const tagsEditor=window.SharedTagInput?.attach(tagsInput,{multiple:true,suggestions:allTags,locale:window.AtlasI18n?.language || 'zh',placeholder:t('添加标签')});
+    const domainsEditor=window.SharedTagInput?.attach(domainsInput,{multiple:true,suggestions:()=>allDomains().map(domainLabel),locale:window.AtlasI18n?.language || 'zh',placeholder:t('添加领域')});
+    const uploadDomainsEditor=window.SharedTagInput?.attach(uploadDomains,{multiple:true,suggestions:()=>allDomains().map(domainLabel),locale:window.AtlasI18n?.language || 'zh',placeholder:t('添加领域')});
+    const canonicalDomain = value => options.canonicalDomain?.(value) || value;
+    const domainLabel = value => options.domainLabel?.(value) || value;
+    function domainPill(value) {return options.domainPill?.(value) || element('span','pill domain-pill',options.domainLabel?.(value)||value);}
     function onGlobal(node,type,fn) {node.addEventListener(type,fn);globalDisposers.push(()=>node.removeEventListener(type,fn));}
     function notify() {try {options.onDirty?.();}catch(_){}}
     function changed() {try {Promise.resolve(options.onChange?.()).catch(()=>{});}catch(_){}}
-    function form() {return {title:titleInput.value,content:text.value,tags:parseTags(tagsInput.value)};}
+    function form() {return {title:titleInput.value,content:text.value,domains:unique(parseTags(domainsInput.value).map(canonicalDomain)),tags:parseTags(tagsInput.value)};}
     function nonblank(value=form()) {return !!(value.title.trim()||value.content.trim());}
     function contentDirty() {return !editor.hidden && (!!current||nonblank()) && !same(form(),baseline);}
-    function dirty() {return contentDirty()||!editor.hidden&&!!tagsEditor?.hasDraft();}
+    function dirty() {return contentDirty()||!editor.hidden&&(!!tagsEditor?.hasDraft()||!!domainsEditor?.hasDraft());}
     function hasDraft() {return dirty()||!!saving||!!lastSaveFailure;}
     function setStatus(label,failed=false) {status.textContent=localError(label);status.classList.toggle('error',failed);retry.hidden=!failed;discard.hidden=!dirty()&&!lastSaveFailure;notify();}
     function message(label='',failed=false) {notice.textContent=localError(label);notice.hidden=!label;notice.classList.toggle('error',failed);}
     function animate(node) {window.SharedAppearance?.animate?.(node);}
     function allTags() {return unique([...tags,...items.flatMap(item=>item.tags||[]),...filterTags,...(current?.tags||[]),...parseTags(tagsInput.value)]).sort((a,b)=>a.localeCompare(b,'zh-CN'));}
     function setTags(next) {tags=unique(next||[]);paintTagOptions();suggestions.replaceChildren();for(const tag of allTags()){const option=element('option');option.value=tag;suggestions.append(option);}tagsEditor?.refreshSuggestions();}
+    function allDomains() {return unique([...domains,...items.flatMap(recordDomains),...filterDomains,...recordDomains(current),...parseTags(domainsInput.value)].map(canonicalDomain)).sort((a,b)=>a.localeCompare(b,'zh-CN'));}
+    function setDomains(next) {domains=unique((next||[]).map(canonicalDomain));paintDomainOptions();domainsEditor?.refreshSuggestions();uploadDomainsEditor?.refreshSuggestions();}
+    function paintDomainOptions() {
+      const signature=JSON.stringify([allDomains(),filterDomains]);if(signature===domainSignature)return;domainSignature=signature;
+      const scroll=domainOptions.scrollTop;domainOptions.replaceChildren();
+      for(const domain of allDomains()) {
+        const label=element('label','notes-tag-option'),input=element('input');input.type='checkbox';input.value=domain;input.checked=filterDomains.includes(domain);
+        input.addEventListener('change',()=>{filterDomains=input.checked?unique([...filterDomains,domain]):filterDomains.filter(value=>value!==domain);domainCount.textContent=filterDomains.length?filterDomains.map(value=>options.domainLabel?.(value)||value).join(window.AtlasI18n?.language === 'en' ? ', ' : '、'):t('全部');refresh().catch(showError);});
+        label.append(input,domainPill(domain));domainOptions.append(label);
+      }
+      const clear=button(t('清空'),'notes-tags-clear',()=>{filterDomains=[];domainCount.textContent=t('全部');paintDomainOptions();refresh().catch(showError);});clear.disabled=!filterDomains.length;domainOptions.append(clear);domainOptions.scrollTop=scroll;
+    }
     function paintTagOptions() {
       const signature=JSON.stringify([allTags(),filterTags]);if(signature===tagSignature)return;tagSignature=signature;
       const scroll=tagOptions.scrollTop;tagOptions.replaceChildren();
@@ -277,24 +314,25 @@
     }
     function showError(cause) {if(!dead)message(cause.message||t('暂时无法读取便签。'),true);}
     function paintBoard() {
-      const signature=JSON.stringify([items,query,filterTags]);if(signature===boardSignature){paintTagOptions();return;}boardSignature=signature;
+      const signature=JSON.stringify([items,query,filterTags,filterDomains]);if(signature===boardSignature){paintTagOptions();paintDomainOptions();return;}boardSignature=signature;
       const scroll=board.scrollTop;board.replaceChildren();count.textContent=window.AtlasI18n?.language === 'en' ? items.length===1?t('1 条便签'):t('{count} 条便签',{count:items.length}) : items.length+t(' 条');
-      empty.hidden=!!items.length;emptyLabel.textContent=query||filterTags.length?t('没有匹配的便签'):t('还没有便签');emptyAdd.hidden=!!query||!!filterTags.length;
+      empty.hidden=!!items.length;emptyLabel.textContent=query||filterTags.length||filterDomains.length?t('没有匹配的便签'):t('还没有便签');emptyAdd.hidden=!!query||!!filterTags.length||!!filterDomains.length;
       for(const item of items) {
         const card=button('','notes-card',()=>openExisting(item.id).catch(showError));card.setAttribute('aria-label',title(item));
         let tone=0;for(const char of item.id||'')tone=(tone+char.charCodeAt(0))%4;card.dataset.tone=String(tone);
         const body=element('div','notes-card-body');body.append(element('h3','notes-card-title',title(item)),element('p','notes-card-excerpt',snippet(item.content)));
         const bottom=element('div','notes-card-bottom'),pills=element('div','notes-card-tags');
+        for(const domain of recordDomains(item))pills.append(domainPill(domain));
         for(const tag of item.tags||[])pills.append(element('span','notes-tag',tag));
         const time=element('time','notes-card-time',stamp(item.updated_at));time.dateTime=item.updated_at||'';
         bottom.append(pills,time);card.append(body,bottom);const slot=element('div','notes-card-slot');slot.setAttribute('role','listitem');slot.append(card);board.append(slot);
       }
-      board.scrollTop=scroll;paintTagOptions();
+      board.scrollTop=scroll;paintTagOptions();paintDomainOptions();
     }
     async function refresh() {
       if(dead||!shown||saving||operation||references?.busy()||dirty())return;
       const epoch=++loadEpoch,params=new URLSearchParams();
-      if(query)params.set('q',query);params.set('order',order);for(const tag of filterTags)params.append('tag',tag);
+      if(query)params.set('q',query);params.set('order',order);for(const tag of filterTags)params.append('tag',tag);for(const domain of filterDomains)params.append('domain',domain);
       const result=await options.api('/api/notes?'+params);
       if(dead||!shown||epoch!==loadEpoch||dirty()||saving||operation)return;
       items=result.items||[];revision=result.revision;paintBoard();
@@ -304,11 +342,11 @@
         revision=latest.revision;current=latest.item;baseline=values(current);writeFields(baseline);paintReader();paintStamp();paintReferences();
       }
     }
-    function writeFields(value) {titleInput.value=value.title; text.value=value.content; if(tagsEditor)tagsEditor.setValues(value.tags);else tagsInput.value=value.tags.join('，');}
+    function writeFields(value) {titleInput.value=value.title; text.value=value.content; if(domainsEditor)domainsEditor.setValues(value.domains.map(domainLabel));else domainsInput.value=value.domains.map(domainLabel).join('，'); if(tagsEditor)tagsEditor.setValues(value.tags);else tagsInput.value=value.tags.join('，');}
     function paintStamp() {updated.dateTime=current?.updated_at||'';updated.textContent=stamp(current?.updated_at);updated.hidden=!current?.updated_at;}
     function paintReader() {
       const value=form();heading.textContent=value.title||snippet(value.content).slice(0,38)||t('未命名便签');
-      readingTags.replaceChildren();for(const tag of value.tags)readingTags.append(element('span','notes-tag',tag));
+      readingTags.replaceChildren();for(const domain of value.domains)readingTags.append(domainPill(domain));for(const tag of value.tags)readingTags.append(element('span','notes-tag',tag));
       markdown(preview,value.content,options.openLink);
     }
     function paintReferences() {
@@ -332,7 +370,7 @@
     }
     async function openNew() {
       if(operation)return;
-      try {await flush();if(dead)return;if(!revision)await refresh();current=null;draftID=uuid();baseline=values(null);writeFields(baseline);editing=true;resetConflict();browse.hidden=true;editor.hidden=false;setStatus('');paintMode();titleInput.focus();animate(editor);}catch(cause){showError(cause);}
+      try {await flush();if(dead)return;if(!revision)await refresh();current=null;draftID=uuid();baseline={...values(null),domains:[...filterDomains]};writeFields(baseline);editing=true;resetConflict();browse.hidden=true;editor.hidden=false;setStatus('');paintMode();titleInput.focus();animate(editor);}catch(cause){showError(cause);}
     }
     function toggleMode() {editing=!editing;paintMode();if(editing)text.focus();animate(editing?fields:reading);}
     async function leaveEditor() {
@@ -341,6 +379,7 @@
     function schedule() {
       clearTimeout(saveTimer);lastSaveFailure=null;remove.hidden=!current&&!nonblank();
       if(!nonblank()) {setStatus(current&&dirty()?t('请保留标题或正文'):'',!!current&&dirty());notify();return;}
+      if(!form().domains.length){setStatus(t('请选择至少一个领域。'));notify();return;}
       setStatus(blocked?t('有冲突，草稿已保留'):t('未保存'),blocked);
       if(!blocked&&shown)saveTimer=setTimeout(()=>save().catch(()=>{}),700);
     }
@@ -351,6 +390,7 @@
       if(blocked)throw error||new Error(t('便签已有其他修改，请先对照。'));
       if(!contentDirty())return;
       if(!nonblank()){const cause=new Error(t('请保留标题或正文。'));lastSaveFailure=cause;setStatus(cause.message,true);throw cause;}
+      if(!form().domains.length){const cause=new Error(t('请选择至少一个领域。'));lastSaveFailure=cause;setStatus(cause.message,true);if(domainsEditor)domainsEditor.focus();else domainsInput.focus();throw cause;}
       const snapshot=form(),id=current?.id||draftID||(draftID=uuid()),wasNew=!current,operationRevision=revision;
       setStatus(t('保存中…'));lastSaveFailure=null;
       saving=(async()=>{
@@ -376,8 +416,9 @@
       // The editor remains usable during a pending save. Drain tags typed while
       // awaiting that save as well as committed title/body changes before leaving.
       while(!dead) {
-        if(!editor.hidden)tagsEditor?.flush();
+        if(!editor.hidden){tagsEditor?.flush();domainsEditor?.flush();}
         clearTimeout(saveTimer);
+        if(!editor.hidden&&domainsEditor?.hasDraft())throw new Error(t('请选择至少一个领域。'));
         if(!editor.hidden&&tagsEditor?.hasDraft())throw new Error(t('请先完成标签输入。'));
         if(saving){await saving;continue;}
         if(!contentDirty())break;
@@ -429,7 +470,7 @@
       if(!current){if((nonblank()||dirty())&&!window.confirm(t('放弃这条未保存的便签？')))return;writeFields(values(null));baseline=values(null);editor.hidden=true;browse.hidden=false;references?.hide();current=null;draftID=null;resetConflict();notify();await refresh();return;}
       if(!window.confirm(t('删除这条便签？')))return;
       try {
-        tagsEditor?.flush();clearTimeout(saveTimer);if(saving)await saving;while(contentDirty())await save();operation=true;const id=current.id;
+        tagsEditor?.flush();domainsEditor?.flush();clearTimeout(saveTimer);if(saving)await saving;while(contentDirty())await save();operation=true;const id=current.id;
         const result=await options.api('/api/notes/'+encodeURIComponent(id),{method:'DELETE',body:JSON.stringify({revision})});
         if(dead)return;revision=result.revision;items=items.filter(item=>item.id!==id);current=null;draftID=null;baseline=values(null);writeFields(baseline);resetConflict();editor.hidden=true;browse.hidden=false;paintBoard();changed();notify();
       } catch(cause){setStatus(cause.message||t('暂时无法删除。'),true);}finally{operation=false;}
@@ -437,7 +478,7 @@
     async function uploadFiles(list) {
       if(!list.length)return;
       try {
-        if(!editor.hidden)tagsEditor?.flush();clearTimeout(saveTimer);if(saving)await saving;while(contentDirty())await save();operation=true;upload.disabled=add.disabled=true;
+        if(!editor.hidden){tagsEditor?.flush();domainsEditor?.flush();}clearTimeout(saveTimer);if(saving)await saving;while(contentDirty())await save();operation=true;upload.disabled=add.disabled=true;
         if(list.length>50)throw new Error(t('一次最多上传 50 个 Markdown 文件。'));
         let size=0;const incoming=[];
         for(const file of list) {
@@ -449,33 +490,37 @@
           if(content.length>MAX_MARKDOWN_SOURCE)throw new Error(file.name+t(' 文件内容过长。'));
           incoming.push({name:file.name,text:content});
         }
-        const payload={files:incoming,revision};
+        uploadDomainsEditor?.flush();
+        const defaults=unique(parseTags(uploadDomains.value).map(canonicalDomain));
+        if(!defaults.length&&incoming.some(file=>!/^---\r?\n[\s\S]*?^domains?:\s*\S[\s\S]*?^---(?:\r?\n|$)/m.test(file.text))){uploadOptions.hidden=false;uploadDomainsEditor?.focus();throw new Error(t('请选择至少一个领域。'));}
+        const payload={files:incoming,domains:defaults,revision};
         if(new TextEncoder().encode(JSON.stringify(payload)).length>MAX_IMPORT)throw new Error(t('上传内容合计不能超过 1 MB。'));
         operation=true;upload.disabled=add.disabled=true;message(t('正在上传…'));
         const result=await options.api('/api/notes/import',{method:'POST',body:JSON.stringify(payload)});
-        if(dead)return;revision=result.revision;editor.hidden=true;browse.hidden=false;references?.hide();current=null;draftID=null;resetConflict();changed();
+        if(dead)return;revision=result.revision;uploadOptions.hidden=true;editor.hidden=true;browse.hidden=false;references?.hide();current=null;draftID=null;resetConflict();changed();
         operation=false;await refresh();const imported=result.imported??result.items?.length??incoming.length;message(t(imported===1?'已导入 1 条便签':'已导入 {count} 条便签',{count:imported}));
       } catch(cause){showError(cause);}finally{operation=false;upload.disabled=add.disabled=false;files.value='';}
     }
     search.addEventListener('input',()=>{query=search.value.trim();clearTimeout(searchTimer);searchTimer=setTimeout(()=>refresh().catch(showError),180);});
     sort.addEventListener('change',()=>{order=sort.value;refresh().catch(showError);});
     files.addEventListener('change',()=>runOperation(()=>uploadFiles(Array.from(files.files||[]))));
-    for(const input of [titleInput,tagsInput,text])input.addEventListener('input',schedule);
+    for(const input of [titleInput,domainsInput,tagsInput,text])input.addEventListener('input',schedule);
     tagsInput.addEventListener('shared-tag-draft',()=>{setStatus(dirty()?t('未保存'):current?t('已保存'):'');});
+    domainsInput.addEventListener('shared-tag-draft',()=>{setStatus(dirty()?t('未保存'):current?t('已保存'):'');});
     shell.addEventListener('keydown',event=>{
       if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='s'){event.preventDefault();event.stopPropagation();flush().catch(cause=>setStatus(cause.message||t('暂时无法保存。'),true));}
     });
-    onGlobal(document,'click',event=>{if(!tagPicker.contains(event.target))tagPicker.open=false;});
+    onGlobal(document,'click',event=>{if(!tagPicker.contains(event.target))tagPicker.open=false;if(!domainPicker.contains(event.target))domainPicker.open=false;});
     function show() {if(dead)return;shown=true;root.hidden=false;if(dirty()){if(!blocked&&!lastSaveFailure)schedule();return Promise.resolve();}return Promise.all([loadView(),refresh().catch(showError)]);}
-    function hide() {references?.hide();shown=false;++loadEpoch;clearTimeout(saveTimer);clearTimeout(searchTimer);tagPicker.open=false;root.hidden=true;}
-    function destroy() {if(dead)return;clearTimeout(saveTimer);clearTimeout(searchTimer);dead=true;++loadEpoch;references?.destroy();tagsEditor?.destroy();globalDisposers.splice(0).forEach(fn=>fn());root.replaceChildren();}
+    function hide() {references?.hide();shown=false;++loadEpoch;clearTimeout(saveTimer);clearTimeout(searchTimer);tagPicker.open=domainPicker.open=false;root.hidden=true;}
+    function destroy() {if(dead)return;clearTimeout(saveTimer);clearTimeout(searchTimer);dead=true;++loadEpoch;references?.destroy();tagsEditor?.destroy();domainsEditor?.destroy();uploadDomainsEditor?.destroy();globalDisposers.splice(0).forEach(fn=>fn());root.replaceChildren();}
     async function open(id, context = {}) {
       if(dead||operation)return false;
       try { await openExisting(id); if (current?.id===id&&!editor.hidden&&context.editing) {editing=true;paintMode();} return current?.id===id&&!editor.hidden; }
       catch(cause) { if(!dirty()){editor.hidden=true;browse.hidden=false;references?.hide();}showError(cause);return false; }
     }
     setTags([]);
-    return Object.freeze({show,hide,refresh,open,viewContext:()=>({id:!editor.hidden?current?.id||null:null,editing:!editor.hidden&&editing}),dirty,busy:()=>!!saving||operation||!!operationPromise||!!references?.busy(),flush,hasDraft,destroy,setTags});
+    return Object.freeze({show,hide,refresh,open,viewContext:()=>({id:!editor.hidden?current?.id||null:null,editing:!editor.hidden&&editing}),dirty,busy:()=>!!saving||operation||!!operationPromise||!!references?.busy(),flush,hasDraft,destroy,setTags,setDomains});
   }
   window.AtlasNotes=Object.freeze({create});
 })();
